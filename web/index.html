@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Battlefield</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(10, 14, 39, 0.95);
+            padding: 20px 30px;
+            border-bottom: 3px solid #1e3c72;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ffffff;
+            margin-bottom: 8px;
+            font-size: 2.8em;
+            text-shadow: 0 2px 10px rgba(255, 255, 255, 0.3);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 20px;
+            font-size: 1em;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            background: rgba(30, 60, 114, 0.3);
+            border-radius: 12px;
+            flex-wrap: wrap;
+            gap: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .country-selector {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .country-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 3px solid transparent;
+            padding: 12px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.05em;
+            font-weight: 600;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .country-btn:hover {
+            transform: translateY(-3px);
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .country-btn.active {
+            border-color: currentColor;
+            background: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .country-btn .flag {
+            font-size: 1.8em;
+        }
+
+        .country-btn.usa { color: #ff4757; }
+        .country-btn.russia { color: #5f97ff; }
+        .country-btn.china { color: #ffdd59; }
+        .country-btn.uk { color: #a29bfe; }
+
+        .info {
+            display: flex;
+            gap: 25px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            font-size: 1em;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #ffffff;
+            font-size: 1.3em;
+        }
+
+        .current-army {
+            padding: 10px 18px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        button.clear-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.05em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button.clear-btn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(231, 76, 60, 0.5);
+        }
+
+        .battlefield-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        .instructions {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            background: rgba(10, 14, 39, 0.95);
+            border: 2px solid #1e3c72;
+            border-radius: 10px;
+            color: #94a3b8;
+            font-size: 0.95em;
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .instructions strong {
+            color: #ffffff;
+            margin-right: 8px;
+        }
+
+        #console {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 400px;
+            max-height: 250px;
+            padding: 15px;
+            background: rgba(10, 14, 39, 0.95);
+            color: #00ff00;
+            border: 2px solid #1e3c72;
+            border-radius: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            overflow-y: auto;
+            line-height: 1.8;
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .console-line {
+            margin-bottom: 6px;
+        }
+
+        .console-line.new {
+            color: #00ff00;
+        }
+
+        .console-line.info {
+            color: #3498db;
+        }
+
+        /* Scrollbar styling */
+        #console::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #console::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+
+        #console::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        #console::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚔️ Neural Battlefield</h1>
+            <p class="subtitle">Select your army and deploy soldiers on the world map</p>
+
+            <div class="controls">
+                <div class="country-selector">
+                    <button class="country-btn usa active" data-country="usa">
+                        <span class="flag">🇺🇸</span>
+                        <span>USA</span>
+                    </button>
+                    <button class="country-btn russia" data-country="russia">
+                        <span class="flag">🇷🇺</span>
+                        <span>Russia</span>
+                    </button>
+                    <button class="country-btn china" data-country="china">
+                        <span class="flag">🇨🇳</span>
+                        <span>China</span>
+                    </button>
+                    <button class="country-btn uk" data-country="uk">
+                        <span class="flag">🇬🇧</span>
+                        <span>UK</span>
+                    </button>
+                </div>
+
+                <div class="info">
+                    <div class="current-army">
+                        <span>Deploying:</span>
+                        <span id="currentFlag">🇺🇸</span>
+                        <span id="currentCountry">USA</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Total Soldiers:</span>
+                        <span class="stat-value" id="soldierCount">0</span>
+                    </div>
+                    <button class="clear-btn" id="clearBtn">Clear All</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="battlefield-container">
+            <canvas id="battlefield"></canvas>
+        </div>
+
+        <div class="instructions">
+            <strong>📋 Instructions:</strong>
+            Select an army and click on the map to deploy soldiers. Each army has its own flag marker!
+        </div>
+
+        <div id="console">
+            <div class="console-line info">🎮 Console initialized. Ready to deploy soldiers...</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('battlefield');
+        const ctx = canvas.getContext('2d');
+        const consoleDiv = document.getElementById('console');
+        const soldierCountEl = document.getElementById('soldierCount');
+        const clearBtn = document.getElementById('clearBtn');
+        const countryBtns = document.querySelectorAll('.country-btn');
+        const currentFlagEl = document.getElementById('currentFlag');
+        const currentCountryEl = document.getElementById('currentCountry');
+
+        // Set canvas to full size
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            loadWorldMap();
+        }
+
+        // Country/Class configuration
+        const countries = {
+            usa: {
+                name: 'USA',
+                flag: '🇺🇸',
+                color: '#ff4757',
+                secondaryColor: '#ff6b81'
+            },
+            russia: {
+                name: 'Russia',
+                flag: '🇷🇺',
+                color: '#5f97ff',
+                secondaryColor: '#3742fa'
+            },
+            china: {
+                name: 'China',
+                flag: '🇨🇳',
+                color: '#ffdd59',
+                secondaryColor: '#feca57'
+            },
+            uk: {
+                name: 'UK',
+                flag: '🇬🇧',
+                color: '#a29bfe',
+                secondaryColor: '#6c5ce7'
+            }
+        };
+
+        // Store soldier positions with their country/class
+        let soldiers = [];
+        let currentCountry = 'usa';
+        let worldMapImg = null;
+
+        // Load world map image
+        function loadWorldMap() {
+            worldMapImg = new Image();
+            worldMapImg.crossOrigin = "anonymous";
+            worldMapImg.onload = function() {
+                redrawCanvas();
+            };
+            // Using your uploaded map
+            worldMapImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Equirectangular_projection_SW.jpg/2560px-Equirectangular_projection_SW.jpg';
+        }
+
+        // Simulate Go backend
+        class GoBackend {
+            addSoldier(x, y, country) {
+                console.log(`Go received: ${countries[country].name} soldier at (${x}, ${y}), class: ${country}`);
+                this.logToConsole(`${countries[country].flag} ${countries[country].name} soldier deployed at (${x.toFixed(2)}, ${y.toFixed(2)})`);
+            }
+
+            clearSoldiers() {
+                console.log('Go received: Clear all soldiers');
+                this.logToConsole('🗑️ All soldiers removed from battlefield');
+            }
+
+            logToConsole(message) {
+                const line = document.createElement('div');
+                line.className = 'console-line new';
+                line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+                consoleDiv.appendChild(line);
+                consoleDiv.scrollTop = consoleDiv.scrollHeight;
+            }
+        }
+
+        const goBackend = new GoBackend();
+
+        // Draw a soldier with flag
+        function drawSoldier(x, y, country) {
+            const config = countries[country];
+            
+            // Draw outer glow
+            ctx.shadowColor = config.color;
+            ctx.shadowBlur = 15;
+            
+            // Draw flag pole (stick)
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y - 25);
+            ctx.stroke();
+            
+            // Draw flag
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = config.color;
+            ctx.beginPath();
+            ctx.moveTo(x, y - 25);
+            ctx.lineTo(x + 20, y - 18);
+            ctx.lineTo(x, y - 11);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Add border to flag
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = config.secondaryColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw soldier base (circle)
+            ctx.shadowColor = config.color;
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = config.color;
+            ctx.beginPath();
+            ctx.arc(x, y, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = config.secondaryColor;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            
+            // Add helmet shine
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.beginPath();
+            ctx.arc(x - 2, y - 2, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Draw emoji flag above
+            ctx.shadowBlur = 0;
+            ctx.font = 'bold 28px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(config.flag, x, y - 38);
+        }
+
+        // Redraw all soldiers
+        function redrawCanvas() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw world map background
+            if (worldMapImg && worldMapImg.complete) {
+                ctx.drawImage(worldMapImg, 0, 0, canvas.width, canvas.height);
+            }
+            
+            // Draw all soldiers
+            soldiers.forEach(soldier => {
+                drawSoldier(soldier.x, soldier.y, soldier.country);
+            });
+            
+            // Update counter
+            soldierCountEl.textContent = soldiers.length;
+        }
+
+        // Handle country selection
+        countryBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                countryBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentCountry = btn.dataset.country;
+                currentFlagEl.textContent = countries[currentCountry].flag;
+                currentCountryEl.textContent = countries[currentCountry].name;
+                goBackend.logToConsole(`🎖️ Switched to ${countries[currentCountry].name} army`);
+            });
+        });
+
+        // Handle canvas click
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            soldiers.push({ x, y, country: currentCountry });
+            goBackend.addSoldier(x, y, currentCountry);
+            redrawCanvas();
+        });
+
+        // Handle clear button
+        clearBtn.addEventListener('click', () => {
+            soldiers = [];
+            goBackend.clearSoldiers();
+            redrawCanvas();
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initialize
+        resizeCanvas();
+    </script>
+</body>
+</html>
