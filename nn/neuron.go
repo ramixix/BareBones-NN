@@ -11,6 +11,11 @@ type Neuron struct {
 	Bias    float64
 }
 
+type TrainingData struct {
+	Inputs []float64
+	Target float64
+}
+
 func NewNeuron(inputSize int) *Neuron {
 	weights := make([]float64, inputSize)
 
@@ -55,4 +60,54 @@ func (n *Neuron) TestPrediction(x, y float64) {
 	fmt.Printf("Tested Inputs : %.0f  %.0f\n", x, y)
 	fmt.Printf("Weighted Sum (net/z): %.4f\n", net)
 	fmt.Printf("Output : %.4f\n", output)
+}
+
+func (n *Neuron) Train(inputs []float64, target float64, learningRate float64) float64 {
+	prediction, net := n.Forward(inputs)
+	err := target - prediction
+	fmt.Printf("Inputs: %v, target: %f  net: %f, prediction: %f , error: %f | weights : %v\n", inputs, target, net, prediction, err, n.Weights)
+	if err != 0.0 {
+		for i := range n.Weights {
+			n.Weights[i] += (learningRate * err * inputs[i])
+		}
+		n.Bias += learningRate * err
+	}
+
+	return err
+}
+
+func (n *Neuron) TrainBatch(dataset []TrainingData, epochs int, learningRate float64) []float64 {
+	// Store accuracy after each epoch (for plotting learning curve)
+	accuracyHistory := make([]float64, epochs)
+
+	// Train for specified number of epochs
+	for epoch := 0; epoch < epochs; epoch++ {
+		for _, data := range dataset {
+			fmt.Printf("Epoch number : %d\t", epoch)
+			n.Train(data.Inputs, data.Target, learningRate)
+		}
+
+		// Calculate accuracy for this epoch
+		// accuracy = correct / total
+		accuracyHistory[epoch] = n.GetAccuracy(dataset)
+	}
+
+	return accuracyHistory
+}
+
+func (n *Neuron) GetAccuracy(dataset []TrainingData) float64 {
+	if len(dataset) == 0 {
+		return 0.0
+	}
+
+	correct := 0
+	for _, data := range dataset {
+		prediction, net := n.Forward(data.Inputs)
+		fmt.Printf("Accuracy ===> Inputs: %v, target: %f  net: %f, prediction: %f , error: %f | weights : %v\n", data.Inputs, data.Target, net, prediction, data.Target-prediction, n.Weights)
+		if data.Target == prediction {
+			correct += 1
+		}
+	}
+	fmt.Printf("accuracy count %d\n", correct)
+	return float64(correct) / float64(len(dataset))
 }

@@ -428,6 +428,7 @@
                     typeof goGetSoldierCount === 'function') {
                     
                     wasmReady = true;
+                    goSetCanvasDimensions(canvas.width, canvas.height);
                     
                     // Update UI
                     wasmStatusEl.className = 'wasm-status ready';
@@ -466,6 +467,10 @@
             const container = canvas.parentElement;
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
+            // send the width and height for normalization to go backend
+            if (wasmReady) {
+                goSetCanvasDimensions(canvas.width, canvas.height);
+            }
             loadWorldMap();
         }
 
