@@ -131,8 +131,119 @@
 
         .country-btn.usa { color: #ff4757; }
         .country-btn.russia { color: #5f97ff; }
-        .country-btn.china { color: #ffdd59; }
-        .country-btn.uk { color: #a29bfe; }
+
+        .training-panel {
+            background: rgba(30, 60, 114, 0.3);
+            padding: 20px;
+            margin-top: 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .training-header h3 {
+            color: #ffffff;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .training-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            color: #94a3b8;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group label span {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #5f97ff;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .control-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .train-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .train-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+        }
+
+        .train-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .training-stats {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .stat-item .stat-label {
+            color: #94a3b8;
+            font-size: 0.85em;
+        }
+
+        .stat-item .stat-value {
+            color: #ffffff;
+            font-size: 1.3em;
+            font-weight: 600;
+        }
 
         .info {
             display: flex;
@@ -295,7 +406,7 @@
     <div class="container">
         <div class="header">
             <h1>⚔️ Neural Battlefield</h1>
-            <p class="subtitle">Select your army and deploy Stations on the world map</p>
+            <p class="subtitle">Select your army and deploy soldiers on the world map</p>
             
             <div id="wasmStatus" class="wasm-status loading">
                 🔄 Loading Go Backend...
@@ -328,7 +439,7 @@
                         <span id="currentCountry">USA</span>
                     </div>
                     <div class="stat">
-                        <span class="stat-label">Total Stations:</span>
+                        <span class="stat-label">Total Soldiers:</span>
                         <span class="stat-value" id="soldierCount">0</span>
                     </div>
                     <button class="clear-btn" id="clearBtn" disabled>Clear All</button>
@@ -361,22 +472,35 @@
         const ctx = canvas.getContext('2d');
         const consoleDiv = document.getElementById('console');
         const soldierCountEl = document.getElementById('soldierCount');
+        const usaCountEl = document.getElementById('usaCount');
+        const russiaCountEl = document.getElementById('russiaCount');
         const clearBtn = document.getElementById('clearBtn');
+        const trainBtn = document.getElementById('trainBtn');
         const countryBtns = document.querySelectorAll('.country-btn');
         const currentFlagEl = document.getElementById('currentFlag');
         const currentCountryEl = document.getElementById('currentCountry');
         const wasmStatusEl = document.getElementById('wasmStatus');
         const instructionTextEl = document.getElementById('instructionText');
+        const epochsSlider = document.getElementById('epochsSlider');
+        const epochsValue = document.getElementById('epochsValue');
+        const learningRateSlider = document.getElementById('learningRateSlider');
+        const learningRateValue = document.getElementById('learningRateValue');
+        const useStepFunctionCheck = document.getElementById('useStepFunction');
+        const showBoundaryCheck = document.getElementById('showBoundary');
+        const colorRegionsCheck = document.getElementById('colorRegions');
+        const trainingStats = document.getElementById('trainingStats');
+        const accuracyValue = document.getElementById('accuracyValue');
+        const statusValue = document.getElementById('statusValue');
 
         // WASM state
         let wasmReady = false;
+        let neuronTrained = false;
+        let decisionBoundary = null;
 
-        // Country/Class configuration
+        // Country/Class configuration (only USA and Russia for binary classification)
         const countries = {
             usa: { name: 'USA', flag: '🇺🇸', color: '#ff4757', secondaryColor: '#ff6b81' },
-            russia: { name: 'Russia', flag: '🇷🇺', color: '#5f97ff', secondaryColor: '#3742fa' },
-            china: { name: 'China', flag: '🇨🇳', color: '#ffdd59', secondaryColor: '#feca57' },
-            uk: { name: 'UK', flag: '🇬🇧', color: '#a29bfe', secondaryColor: '#6c5ce7' }
+            russia: { name: 'Russia', flag: '🇷🇺', color: '#5f97ff', secondaryColor: '#3742fa' }
         };
 
         // Store soldier positions (JavaScript side for rendering)
@@ -429,7 +553,6 @@
                     
                     wasmReady = true;
                     goSetCanvasDimensions(canvas.width, canvas.height);
-                    
                     // Update UI
                     wasmStatusEl.className = 'wasm-status ready';
                     wasmStatusEl.textContent = '✅ Go Backend Ready';
@@ -438,7 +561,7 @@
                     countryBtns.forEach(btn => btn.disabled = false);
                     clearBtn.disabled = false;
                     
-                    instructionTextEl.textContent = 'Select an army and click on the map to deploy stations!';
+                    instructionTextEl.textContent = 'Select an army and click on the map to deploy soldiers!';
                     
                     logToConsole('✅ Go backend connected successfully!', 'new');
                     logToConsole('🎖️ All systems ready for deployment!', 'new');
@@ -467,7 +590,6 @@
             const container = canvas.parentElement;
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
-            // send the width and height for normalization to go backend
             if (wasmReady) {
                 goSetCanvasDimensions(canvas.width, canvas.height);
             }
@@ -547,18 +669,229 @@
                 ctx.drawImage(worldMapImg, 0, 0, canvas.width, canvas.height);
             }
             
+            // Draw colored regions if trained and enabled
+            if (neuronTrained && colorRegionsCheck.checked && decisionBoundary) {
+                drawColoredRegions();
+            }
+            
+            // Draw decision boundary if trained and enabled
+            if (neuronTrained && showBoundaryCheck.checked && decisionBoundary) {
+                drawDecisionBoundary();
+            }
+            
             // Draw all soldiers
             soldiers.forEach(soldier => {
                 drawSoldier(soldier.x, soldier.y, soldier.country);
             });
             
-            // Update local count
-            soldierCountEl.textContent = soldiers.length;
+            // Update counters
+            updateCounts();
+        }
+
+        function updateCounts() {
+            const usaCount = soldiers.filter(s => s.country === 'usa').length;
+            const russiaCount = soldiers.filter(s => s.country === 'russia').length;
+            
+            usaCountEl.textContent = usaCount;
+            russiaCountEl.textContent = russiaCount;
+            
+            // Enable train button if we have both classes
+            if (wasmReady && usaCount > 0 && russiaCount > 0) {
+                trainBtn.disabled = false;
+            } else {
+                trainBtn.disabled = true;
+            }
+        }
+
+        function drawColoredRegions() {
+            // Draw semi-transparent colored regions based on decision boundary
+            const boundary = decisionBoundary;
+            
+            ctx.save();
+            ctx.globalAlpha = 0.15;
+            
+            // Determine which side is which
+            // Test a point on the left and right
+            const leftPoint = { x: 0, y: canvas.height / 2 };
+            const rightPoint = { x: canvas.width, y: canvas.height / 2 };
+            
+            // Check which side each test point is on
+            const leftSide = isAboveLine(leftPoint, boundary);
+            const rightSide = isAboveLine(rightPoint, boundary);
+            
+            // Draw USA region (assuming left side based on typical placement)
+            ctx.fillStyle = countries.usa.color;
+            ctx.beginPath();
+            if (boundary.x1 === boundary.x2) {
+                // Vertical line
+                ctx.rect(0, 0, boundary.x1, canvas.height);
+            } else {
+                ctx.moveTo(0, 0);
+                ctx.lineTo(canvas.width, 0);
+                ctx.lineTo(boundary.x2, boundary.y2);
+                ctx.lineTo(boundary.x1, boundary.y1);
+                ctx.closePath();
+            }
+            ctx.fill();
+            
+            // Draw Russia region
+            ctx.fillStyle = countries.russia.color;
+            ctx.beginPath();
+            if (boundary.x1 === boundary.x2) {
+                // Vertical line
+                ctx.rect(boundary.x1, 0, canvas.width - boundary.x1, canvas.height);
+            } else {
+                ctx.moveTo(canvas.width, canvas.height);
+                ctx.lineTo(0, canvas.height);
+                ctx.lineTo(boundary.x1, boundary.y1);
+                ctx.lineTo(boundary.x2, boundary.y2);
+                ctx.closePath();
+            }
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function isAboveLine(point, boundary) {
+            // Check if point is above/left of the line
+            if (boundary.x1 === boundary.x2) {
+                // Vertical line
+                return point.x < boundary.x1;
+            }
+            
+            // Calculate y on line at point.x
+            const slope = (boundary.y2 - boundary.y1) / (boundary.x2 - boundary.x1);
+            const yOnLine = boundary.y1 + slope * (point.x - boundary.x1);
+            
+            return point.y < yOnLine;
+        }
+
+        function drawDecisionBoundary() {
+            if (!decisionBoundary) return;
+            
+            const b = decisionBoundary;
+            
+            // Draw the decision boundary line
+            ctx.save();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([10, 5]);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 10;
+            
+            ctx.beginPath();
+            ctx.moveTo(b.x1, b.y1);
+            ctx.lineTo(b.x2, b.y2);
+            ctx.stroke();
+            
+            ctx.restore();
+            
+            // Draw label
+            const midX = (b.x1 + b.x2) / 2;
+            const midY = (b.y1 + b.y2) / 2;
+            
+            ctx.save();
+            ctx.fillStyle = 'white';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            const label = 'Decision Boundary';
+            ctx.strokeText(label, midX, midY - 10);
+            ctx.fillText(label, midX, midY - 10);
+            
+            ctx.restore();
         }
 
         // ============================================
         // EVENT HANDLERS
         // ============================================
+        
+        // Slider updates
+        epochsSlider.addEventListener('input', (e) => {
+            epochsValue.textContent = e.target.value;
+        });
+
+        learningRateSlider.addEventListener('input', (e) => {
+            learningRateValue.textContent = parseFloat(e.target.value).toFixed(3);
+        });
+
+        // Checkbox updates
+        useStepFunctionCheck.addEventListener('change', (e) => {
+            if (wasmReady) {
+                goSetActivation(e.target.checked);
+                logToConsole(e.target.checked ? 
+                    '🔧 Switched to Step Function (Perceptron)' : 
+                    '🔧 Switched to Sigmoid activation');
+            }
+        });
+
+        showBoundaryCheck.addEventListener('change', () => {
+            redrawCanvas();
+        });
+
+        colorRegionsCheck.addEventListener('change', () => {
+            redrawCanvas();
+        });
+
+        // Train button
+        trainBtn.addEventListener('click', async () => {
+            if (!wasmReady) return;
+            
+            const usaCount = soldiers.filter(s => s.country === 'usa').length;
+            const russiaCount = soldiers.filter(s => s.country === 'russia').length;
+            
+            if (usaCount === 0 || russiaCount === 0) {
+                logToConsole('⚠️ Need both USA and Russia soldiers to train!', 'warning');
+                return;
+            }
+            
+            // Disable button during training
+            trainBtn.disabled = true;
+            trainBtn.textContent = '⏳ Training...';
+            statusValue.textContent = 'Training...';
+            trainingStats.style.display = 'grid';
+            
+            logToConsole('🎓 Preparing training data...', 'info');
+            
+            // Prepare data
+            const dataCount = goPrepareTrainingData();
+            
+            // Get parameters
+            const epochs = parseInt(epochsSlider.value);
+            const learningRate = parseFloat(learningRateSlider.value);
+            
+            logToConsole(`🎓 Training with ${epochs} epochs, LR=${learningRate}`, 'info');
+            
+            // Train!
+            try {
+                const accuracyHistory = goTrainNeuron(epochs, learningRate);
+                const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+                
+                // Get decision boundary
+                decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
+                
+                // Update UI
+                neuronTrained = true;
+                accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+                statusValue.textContent = finalAccuracy >= 95 ? '✅ Trained' : '⚠️ Needs more training';
+                statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+                
+                logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+                
+                // Redraw with boundary
+                redrawCanvas();
+                
+            } catch (err) {
+                logToConsole(`❌ Training error: ${err.message}`, 'error');
+                statusValue.textContent = '❌ Failed';
+            }
+            
+            trainBtn.disabled = false;
+            trainBtn.textContent = '🎓 Train Neural Network';
+        });
         
         // Country selection
         countryBtns.forEach(btn => {
@@ -604,6 +937,8 @@
             if (!wasmReady) return;
             
             soldiers = [];
+            neuronTrained = false;
+            decisionBoundary = null;
             
             try {
                 goClearSoldiers();
@@ -611,6 +946,9 @@
             } catch (err) {
                 logToConsole(`❌ Error calling Go: ${err.message}`, 'error');
             }
+            
+            trainingStats.style.display = 'none';
+            trainBtn.disabled = true;
             
             redrawCanvas();
         });

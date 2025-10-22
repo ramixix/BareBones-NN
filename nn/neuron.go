@@ -6,15 +6,14 @@ import (
 	"time"
 )
 
+// Neuron - single perceptron for binary classification
 type Neuron struct {
 	Weights []float64
 	Bias    float64
 }
 
-type TrainingData struct {
-	Inputs []float64
-	Target float64
-}
+// Ensure Neuron implements Trainable
+var _ Trainable = (*Neuron)(nil)
 
 func NewNeuron(inputSize int) *Neuron {
 	weights := make([]float64, inputSize)
@@ -28,22 +27,22 @@ func NewNeuron(inputSize int) *Neuron {
 		weights[i] = rand.Float64()*2 - 1
 	}
 
-	bias := rand.Float64()
+	bias := rand.Float64()*2 - 1
 
 	return &Neuron{Weights: weights, Bias: bias}
 }
 
 func (n *Neuron) Forward(inputs []float64) (float64, float64) {
-	var sum float64
+	var net float64
 	for i := range inputs {
-		sum += n.Weights[i] * inputs[i]
+		net += n.Weights[i] * inputs[i]
 	}
-	sum += n.Bias
+	net += n.Bias
 
-	if sum >= 0.0 {
-		return 1.0, sum
+	if net >= 0.0 {
+		return 1.0, net
 	}
-	return 0.0, sum
+	return 0.0, net
 }
 
 func (n *Neuron) GetNeuronInfo() {
