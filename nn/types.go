@@ -1,5 +1,11 @@
 package nn
 
+type Soldier struct {
+	X       float64
+	Y       float64
+	Country string
+}
+
 // Trainable interface - any neural network component that can learn. This allows us to write generic training code that works for:
 // - Single neuron
 // - Single layer
@@ -8,14 +14,14 @@ type Trainable interface {
 	// Forward pass: given inputs, return predictions
 	Forward(inputs []float64) []float64
 	// Train on one example: update weights based on error. Returns error value for monitoring
-	Train(inputs []float64, targets []float64, learningRate float64) float64
+	Train(inputs []float64, targets float64, learningRate float64) float64
 	// Calculate accuracy on a dataset
 	GetAccuracy(dataset []TrainingData) float64
 }
 
 type TrainingData struct {
 	Inputs  []float64 // [x, y] normalized coordinates
-	Targets []int8    // For single neuron: [1] or [0], For multi-class: [1,0,0,0,0,0] (one-hot)
+	Targets []float64 // For single neuron: [1] or [0], For multi-class: [1,0,0,0,0,0] (one-hot)
 	Label   string    // "USA", "RUSSIA", "CHINA", etc.
 }
 

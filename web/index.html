@@ -13,13 +13,14 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #0a0e27;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: white;
             overflow-x: hidden;
         }
 
         .container {
             width: 100vw;
-            height: 100vh;
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
@@ -27,7 +28,7 @@
         .header {
             background: rgba(10, 14, 39, 0.95);
             padding: 20px 30px;
-            border-bottom: 3px solid #1e3c72;
+            border-bottom: 3px solid #667eea;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
             z-index: 100;
         }
@@ -36,8 +37,8 @@
             text-align: center;
             color: #ffffff;
             margin-bottom: 8px;
-            font-size: 2.8em;
-            text-shadow: 0 2px 10px rgba(255, 255, 255, 0.3);
+            font-size: 2.5em;
+            text-shadow: 0 2px 10px rgba(102, 126, 234, 0.5);
         }
 
         .subtitle {
@@ -74,6 +75,110 @@
             border: 1px solid #f44336;
         }
 
+        /* Mode Selection */
+        .mode-panel {
+            background: rgba(30, 60, 114, 0.3);
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .mode-panel h3 {
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            text-align: center;
+        }
+
+        .mode-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 3px solid transparent;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .mode-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .mode-btn.active {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.3);
+        }
+
+        .mode-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .mode-btn:disabled .mode-desc {
+            color: #ff6b6b;
+        }
+
+        .mode-icon {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .mode-name {
+            font-weight: 600;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+
+        .mode-desc {
+            font-size: 0.85em;
+            color: #94a3b8;
+        }
+
+        .mode-explanation {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+
+        .mode-explanation.active {
+            display: block;
+        }
+
+        .mode-explanation h4 {
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .mode-explanation pre {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 0.85em;
+            line-height: 1.4;
+            margin: 10px 0;
+        }
+
+        .mode-explanation ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .mode-explanation li {
+            margin: 5px 0;
+        }
+
+        /* Country Selection */
         .controls {
             display: flex;
             justify-content: space-between;
@@ -82,56 +187,118 @@
             background: rgba(30, 60, 114, 0.3);
             border-radius: 12px;
             flex-wrap: wrap;
-            gap: 20px;
+            gap: 15px;
             backdrop-filter: blur(10px);
         }
 
         .country-selector {
             display: flex;
-            gap: 12px;
+            gap: 10px;
             flex-wrap: wrap;
         }
 
         .country-btn {
             background: rgba(255, 255, 255, 0.1);
             border: 3px solid transparent;
-            padding: 12px 18px;
+            padding: 10px 15px;
             border-radius: 10px;
             cursor: pointer;
             transition: all 0.3s;
             display: flex;
             align-items: center;
-            gap: 10px;
-            font-size: 1.05em;
+            gap: 8px;
+            font-size: 0.95em;
             font-weight: 600;
             color: white;
             backdrop-filter: blur(10px);
         }
 
-        .country-btn:hover {
-            transform: translateY(-3px);
+        .country-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
             background: rgba(255, 255, 255, 0.2);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
         }
 
         .country-btn.active {
             border-color: currentColor;
             background: rgba(255, 255, 255, 0.25);
-            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
         }
 
         .country-btn:disabled {
-            opacity: 0.5;
+            opacity: 0.3;
             cursor: not-allowed;
         }
 
         .country-btn .flag {
-            font-size: 1.8em;
+            font-size: 1.5em;
         }
 
         .country-btn.usa { color: #ff4757; }
         .country-btn.russia { color: #5f97ff; }
+        .country-btn.china { color: #ffdd59; }
+        .country-btn.uk { color: #a29bfe; }
+        .country-btn.france { color: #0984e3; }
+        .country-btn.germany { color: #fdcb6e; }
 
+        .info {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .current-army {
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95em;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #ffffff;
+            font-size: 1.1em;
+        }
+
+        button.clear-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button.clear-btn:hover:not(:disabled) {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.5);
+        }
+
+        button.clear-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Training Panel */
         .training-panel {
             background: rgba(30, 60, 114, 0.3);
             padding: 20px;
@@ -141,7 +308,6 @@
         }
 
         .training-header h3 {
-            color: #ffffff;
             margin-bottom: 15px;
             font-size: 1.2em;
         }
@@ -184,7 +350,7 @@
             appearance: none;
             width: 16px;
             height: 16px;
-            background: #5f97ff;
+            background: #667eea;
             border-radius: 50%;
             cursor: pointer;
         }
@@ -235,79 +401,20 @@
         }
 
         .stat-item .stat-label {
-            color: #94a3b8;
             font-size: 0.85em;
         }
 
         .stat-item .stat-value {
-            color: #ffffff;
             font-size: 1.3em;
             font-weight: 600;
         }
 
-        .info {
-            display: flex;
-            gap: 25px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .stat {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .stat-label {
-            color: #94a3b8;
-            font-size: 1em;
-        }
-
-        .stat-value {
-            font-weight: bold;
-            color: #ffffff;
-            font-size: 1.3em;
-        }
-
-        .current-army {
-            padding: 10px 18px;
-            background: rgba(255, 255, 255, 0.15);
-            border-radius: 10px;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: white;
-            backdrop-filter: blur(10px);
-        }
-
-        button.clear-btn {
-            background: #e74c3c;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 1.05em;
-            font-weight: 600;
-            transition: all 0.3s;
-        }
-
-        button.clear-btn:hover:not(:disabled) {
-            background: #c0392b;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(231, 76, 60, 0.5);
-        }
-
-        button.clear-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
+        /* Canvas */
         .battlefield-container {
             flex: 1;
             position: relative;
             overflow: hidden;
+            min-height: 500px;
         }
 
         canvas {
@@ -322,20 +429,22 @@
             opacity: 0.6;
         }
 
+        /* Instructions & Console */
         .instructions {
             position: fixed;
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
-            padding: 15px 30px;
+            padding: 12px 25px;
             background: rgba(10, 14, 39, 0.95);
-            border: 2px solid #1e3c72;
-            border-radius: 10px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
             color: #94a3b8;
-            font-size: 0.95em;
+            font-size: 0.9em;
             backdrop-filter: blur(10px);
             z-index: 50;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
         }
 
         .instructions strong {
@@ -352,10 +461,10 @@
             padding: 15px;
             background: rgba(10, 14, 39, 0.95);
             color: #00ff00;
-            border: 2px solid #1e3c72;
+            border: 2px solid #667eea;
             border-radius: 12px;
             font-family: 'Courier New', monospace;
-            font-size: 0.9em;
+            font-size: 0.85em;
             overflow-y: auto;
             line-height: 1.8;
             backdrop-filter: blur(10px);
@@ -364,7 +473,7 @@
         }
 
         .console-line {
-            margin-bottom: 6px;
+            margin-bottom: 5px;
         }
 
         .console-line.new {
@@ -393,12 +502,43 @@
         }
 
         #console::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(102, 126, 234, 0.5);
             border-radius: 4px;
         }
 
         #console::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.3);
+            background: rgba(102, 126, 234, 0.7);
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 300px;
+            background-color: rgba(0, 0, 0, 0.95);
+            color: #fff;
+            text-align: left;
+            border-radius: 8px;
+            padding: 15px;
+            position: absolute;
+            z-index: 1000;
+            bottom: 95%;
+            left: 50%;
+            margin-left: -150px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.85em;
+            line-height: 1.6;
+            border: 2px solid #667eea;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
         }
     </style>
 </head>
@@ -406,12 +546,65 @@
     <div class="container">
         <div class="header">
             <h1>⚔️ Neural Battlefield</h1>
-            <p class="subtitle">Select your army and deploy soldiers on the world map</p>
+            <p class="subtitle">Learn Neural Networks from Scratch - Phase 1: Single Neuron</p>
             
             <div id="wasmStatus" class="wasm-status loading">
                 🔄 Loading Go Backend...
             </div>
 
+            <!-- Mode Selection -->
+            <div class="mode-panel">
+                <h3>🧠 Select Neural Network Mode</h3>
+                
+                <div class="mode-buttons">
+                    <button class="mode-btn tooltip active" data-mode="0">
+                        <div class="mode-icon">🔵</div>
+                        <div class="mode-name">Single Neuron</div>
+                        <div class="mode-desc">Binary (2 classes)</div>
+                        <span class="tooltiptext">
+                            <strong>Single Neuron (Perceptron)</strong><br><br>
+                            The simplest neural network - just ONE neuron!<br><br>
+                            ✅ Can separate 2 classes with a straight line<br>
+                            ❌ Cannot handle curves or >2 classes<br><br>
+                            <strong>Limitation:</strong> You can only select 2 countries. After placing soldiers from 2 countries, others will be disabled.
+                        </span>
+                    </button>
+                    
+                    <button class="mode-btn tooltip" data-mode="1" disabled>
+                        <div class="mode-icon">🔵🔵🔵</div>
+                        <div class="mode-name">Single Layer</div>
+                        <div class="mode-desc">Phase 2 (Coming Soon)</div>
+                        <span class="tooltiptext">
+                            <strong>Single Layer Multi-Neuron</strong><br><br>
+                            Multiple neurons working in parallel!<br><br>
+                            ✅ Can classify all 6 countries<br>
+                            ✅ One neuron per class<br>
+                            ❌ Still only straight boundaries<br><br>
+                            <em>Available in Phase 2</em>
+                        </span>
+                    </button>
+                    
+                    <button class="mode-btn tooltip" data-mode="2" disabled>
+                        <div class="mode-icon">🧠</div>
+                        <div class="mode-name">Deep Network</div>
+                        <div class="mode-desc">Phase 3 (Coming Soon)</div>
+                        <span class="tooltiptext">
+                            <strong>Multi-Layer Network</strong><br><br>
+                            Hidden layers for complex patterns!<br><br>
+                            ✅ Learn curved boundaries<br>
+                            ✅ Handle complex patterns<br>
+                            ✅ True deep learning<br><br>
+                            <em>Available in Phase 3</em>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="mode-explanation" id="modeExplanation">
+                    <!-- Will be filled by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Country Selection -->
             <div class="controls">
                 <div class="country-selector">
                     <button class="country-btn usa active" data-country="usa" disabled>
@@ -430,6 +623,14 @@
                         <span class="flag">🇬🇧</span>
                         <span>UK</span>
                     </button>
+                    <button class="country-btn france" data-country="france" disabled>
+                        <span class="flag">🇫🇷</span>
+                        <span>France</span>
+                    </button>
+                    <button class="country-btn germany" data-country="germany" disabled>
+                        <span class="flag">🇩🇪</span>
+                        <span>Germany</span>
+                    </button>
                 </div>
 
                 <div class="info">
@@ -439,10 +640,69 @@
                         <span id="currentCountry">USA</span>
                     </div>
                     <div class="stat">
-                        <span class="stat-label">Total Soldiers:</span>
-                        <span class="stat-value" id="soldierCount">0</span>
+                        <span class="stat-label">Total:</span>
+                        <span class="stat-value" id="totalCount">0</span>
                     </div>
                     <button class="clear-btn" id="clearBtn" disabled>Clear All</button>
+                </div>
+            </div>
+
+            <!-- Training Panel -->
+            <div class="training-panel">
+                <div class="training-header">
+                    <h3>🎓 Neural Network Training</h3>
+                </div>
+                
+                <div class="training-controls">
+                    <div class="control-group">
+                        <label>
+                            Epochs: <span id="epochsValue">100</span>
+                        </label>
+                        <input type="range" id="epochsSlider" min="10" max="1000" value="100" step="10">
+                    </div>
+
+                    <div class="control-group">
+                        <label>
+                            Learning Rate: <span id="learningRateValue">0.010</span>
+                        </label>
+                        <input type="range" id="learningRateSlider" min="0.001" max="0.1" value="0.01" step="0.001">
+                    </div>
+
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="useStepFunction" checked>
+                            Use Step Function (Perceptron)
+                        </label>
+                    </div>
+
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="showBoundary" checked>
+                            Show Decision Boundary
+                        </label>
+                    </div>
+
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="colorRegions" checked>
+                            Color Territories
+                        </label>
+                    </div>
+                </div>
+
+                <button class="train-btn" id="trainBtn" disabled>
+                    🎓 Train Neural Network
+                </button>
+
+                <div class="training-stats" id="trainingStats" style="display: none;">
+                    <div class="stat-item">
+                        <span class="stat-label">Accuracy:</span>
+                        <span class="stat-value" id="accuracyValue">0%</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Status:</span>
+                        <span class="stat-value" id="statusValue">Not trained</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -452,8 +712,8 @@
         </div>
 
         <div class="instructions">
-            <strong>📋 Instructions:</strong>
-            <span id="instructionText">Waiting for Go backend to load...</span>
+            <strong>📋</strong>
+            <span id="instructionText">Loading...</span>
         </div>
 
         <div id="console">
@@ -461,510 +721,7 @@
         </div>
     </div>
 
-    <!-- CRITICAL: Load wasm_exec.js FIRST -->
     <script src="wasm_exec.js"></script>
-    
-    <script>
-        // ============================================
-        // GLOBAL STATE
-        // ============================================
-        const canvas = document.getElementById('battlefield');
-        const ctx = canvas.getContext('2d');
-        const consoleDiv = document.getElementById('console');
-        const soldierCountEl = document.getElementById('soldierCount');
-        const usaCountEl = document.getElementById('usaCount');
-        const russiaCountEl = document.getElementById('russiaCount');
-        const clearBtn = document.getElementById('clearBtn');
-        const trainBtn = document.getElementById('trainBtn');
-        const countryBtns = document.querySelectorAll('.country-btn');
-        const currentFlagEl = document.getElementById('currentFlag');
-        const currentCountryEl = document.getElementById('currentCountry');
-        const wasmStatusEl = document.getElementById('wasmStatus');
-        const instructionTextEl = document.getElementById('instructionText');
-        const epochsSlider = document.getElementById('epochsSlider');
-        const epochsValue = document.getElementById('epochsValue');
-        const learningRateSlider = document.getElementById('learningRateSlider');
-        const learningRateValue = document.getElementById('learningRateValue');
-        const useStepFunctionCheck = document.getElementById('useStepFunction');
-        const showBoundaryCheck = document.getElementById('showBoundary');
-        const colorRegionsCheck = document.getElementById('colorRegions');
-        const trainingStats = document.getElementById('trainingStats');
-        const accuracyValue = document.getElementById('accuracyValue');
-        const statusValue = document.getElementById('statusValue');
-
-        // WASM state
-        let wasmReady = false;
-        let neuronTrained = false;
-        let decisionBoundary = null;
-
-        // Country/Class configuration (only USA and Russia for binary classification)
-        const countries = {
-            usa: { name: 'USA', flag: '🇺🇸', color: '#ff4757', secondaryColor: '#ff6b81' },
-            russia: { name: 'Russia', flag: '🇷🇺', color: '#5f97ff', secondaryColor: '#3742fa' }
-        };
-
-        // Store soldier positions (JavaScript side for rendering)
-        let soldiers = [];
-        let currentCountry = 'usa';
-        let worldMapImg = null;
-
-        // ============================================
-        // CONSOLE LOGGING FUNCTIONS
-        // ============================================
-        function logToConsole(message, type = 'new') {
-            const line = document.createElement('div');
-            line.className = `console-line ${type}`;
-            const timestamp = new Date().toLocaleTimeString();
-            line.textContent = `[${timestamp}] ${message}`;
-            consoleDiv.appendChild(line);
-            consoleDiv.scrollTop = consoleDiv.scrollHeight;
-        }
-
-        // ============================================
-        // WASM INITIALIZATION
-        // ============================================
-        async function initWasm() {
-            logToConsole('🔄 Initializing WebAssembly...', 'info');
-            
-            try {
-                // Create Go runtime
-                const go = new Go();
-                
-                logToConsole('📦 Fetching main.wasm...', 'info');
-                
-                // Load and instantiate WASM
-                const result = await WebAssembly.instantiateStreaming(
-                    fetch('main.wasm'),
-                    go.importObject
-                );
-                
-                logToConsole('✅ WASM loaded, starting Go runtime...', 'info');
-                
-                // Run Go main() - this will register our functions
-                go.run(result.instance);
-                
-                // Wait a bit for Go to register functions
-                await new Promise(resolve => setTimeout(resolve, 100));
-                
-                // Check if Go functions are available
-                if (typeof goAddSoldier === 'function' &&
-                    typeof goClearSoldiers === 'function' &&
-                    typeof goGetSoldierCount === 'function') {
-                    
-                    wasmReady = true;
-                    goSetCanvasDimensions(canvas.width, canvas.height);
-                    // Update UI
-                    wasmStatusEl.className = 'wasm-status ready';
-                    wasmStatusEl.textContent = '✅ Go Backend Ready';
-                    
-                    canvas.classList.remove('disabled');
-                    countryBtns.forEach(btn => btn.disabled = false);
-                    clearBtn.disabled = false;
-                    
-                    instructionTextEl.textContent = 'Select an army and click on the map to deploy soldiers!';
-                    
-                    logToConsole('✅ Go backend connected successfully!', 'new');
-                    logToConsole('🎖️ All systems ready for deployment!', 'new');
-                    
-                } else {
-                    throw new Error('Go functions not found after initialization');
-                }
-                
-            } catch (err) {
-                console.error('WASM Error:', err);
-                
-                wasmStatusEl.className = 'wasm-status error';
-                wasmStatusEl.textContent = '❌ Failed to load Go Backend';
-                
-                instructionTextEl.textContent = 'Error: Could not load Go backend. Check console.';
-                
-                logToConsole(`❌ WASM Error: ${err.message}`, 'error');
-                logToConsole('💡 Make sure main.wasm and wasm_exec.js are in the same directory', 'warning');
-            }
-        }
-
-        // ============================================
-        // CANVAS FUNCTIONS
-        // ============================================
-        function resizeCanvas() {
-            const container = canvas.parentElement;
-            canvas.width = container.clientWidth;
-            canvas.height = container.clientHeight;
-            if (wasmReady) {
-                goSetCanvasDimensions(canvas.width, canvas.height);
-            }
-            loadWorldMap();
-        }
-
-        function loadWorldMap() {
-            worldMapImg = new Image();
-            worldMapImg.crossOrigin = "anonymous";
-            worldMapImg.onload = function() {
-                redrawCanvas();
-            };
-            worldMapImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Equirectangular_projection_SW.jpg/2560px-Equirectangular_projection_SW.jpg';
-        }
-
-        function drawSoldier(x, y, country) {
-            const config = countries[country];
-            
-            ctx.shadowColor = config.color;
-            ctx.shadowBlur = 15;
-            
-            // Flag pole
-            ctx.strokeStyle = '#8B4513';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x, y - 25);
-            ctx.stroke();
-            
-            // Flag
-            ctx.shadowBlur = 10;
-            ctx.fillStyle = config.color;
-            ctx.beginPath();
-            ctx.moveTo(x, y - 25);
-            ctx.lineTo(x + 20, y - 18);
-            ctx.lineTo(x, y - 11);
-            ctx.closePath();
-            ctx.fill();
-            
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = config.secondaryColor;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            
-            // Soldier base
-            ctx.shadowColor = config.color;
-            ctx.shadowBlur = 12;
-            ctx.fillStyle = config.color;
-            ctx.beginPath();
-            ctx.arc(x, y, 8, 0, Math.PI * 2);
-            ctx.fill();
-            
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = config.secondaryColor;
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-            
-            // Highlight
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-            ctx.beginPath();
-            ctx.arc(x - 2, y - 2, 3, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // Emoji flag
-            ctx.shadowBlur = 0;
-            ctx.font = 'bold 28px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(config.flag, x, y - 38);
-        }
-
-        function redrawCanvas() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            // Draw world map
-            if (worldMapImg && worldMapImg.complete) {
-                ctx.drawImage(worldMapImg, 0, 0, canvas.width, canvas.height);
-            }
-            
-            // Draw colored regions if trained and enabled
-            if (neuronTrained && colorRegionsCheck.checked && decisionBoundary) {
-                drawColoredRegions();
-            }
-            
-            // Draw decision boundary if trained and enabled
-            if (neuronTrained && showBoundaryCheck.checked && decisionBoundary) {
-                drawDecisionBoundary();
-            }
-            
-            // Draw all soldiers
-            soldiers.forEach(soldier => {
-                drawSoldier(soldier.x, soldier.y, soldier.country);
-            });
-            
-            // Update counters
-            updateCounts();
-        }
-
-        function updateCounts() {
-            const usaCount = soldiers.filter(s => s.country === 'usa').length;
-            const russiaCount = soldiers.filter(s => s.country === 'russia').length;
-            
-            usaCountEl.textContent = usaCount;
-            russiaCountEl.textContent = russiaCount;
-            
-            // Enable train button if we have both classes
-            if (wasmReady && usaCount > 0 && russiaCount > 0) {
-                trainBtn.disabled = false;
-            } else {
-                trainBtn.disabled = true;
-            }
-        }
-
-        function drawColoredRegions() {
-            // Draw semi-transparent colored regions based on decision boundary
-            const boundary = decisionBoundary;
-            
-            ctx.save();
-            ctx.globalAlpha = 0.15;
-            
-            // Determine which side is which
-            // Test a point on the left and right
-            const leftPoint = { x: 0, y: canvas.height / 2 };
-            const rightPoint = { x: canvas.width, y: canvas.height / 2 };
-            
-            // Check which side each test point is on
-            const leftSide = isAboveLine(leftPoint, boundary);
-            const rightSide = isAboveLine(rightPoint, boundary);
-            
-            // Draw USA region (assuming left side based on typical placement)
-            ctx.fillStyle = countries.usa.color;
-            ctx.beginPath();
-            if (boundary.x1 === boundary.x2) {
-                // Vertical line
-                ctx.rect(0, 0, boundary.x1, canvas.height);
-            } else {
-                ctx.moveTo(0, 0);
-                ctx.lineTo(canvas.width, 0);
-                ctx.lineTo(boundary.x2, boundary.y2);
-                ctx.lineTo(boundary.x1, boundary.y1);
-                ctx.closePath();
-            }
-            ctx.fill();
-            
-            // Draw Russia region
-            ctx.fillStyle = countries.russia.color;
-            ctx.beginPath();
-            if (boundary.x1 === boundary.x2) {
-                // Vertical line
-                ctx.rect(boundary.x1, 0, canvas.width - boundary.x1, canvas.height);
-            } else {
-                ctx.moveTo(canvas.width, canvas.height);
-                ctx.lineTo(0, canvas.height);
-                ctx.lineTo(boundary.x1, boundary.y1);
-                ctx.lineTo(boundary.x2, boundary.y2);
-                ctx.closePath();
-            }
-            ctx.fill();
-            
-            ctx.restore();
-        }
-
-        function isAboveLine(point, boundary) {
-            // Check if point is above/left of the line
-            if (boundary.x1 === boundary.x2) {
-                // Vertical line
-                return point.x < boundary.x1;
-            }
-            
-            // Calculate y on line at point.x
-            const slope = (boundary.y2 - boundary.y1) / (boundary.x2 - boundary.x1);
-            const yOnLine = boundary.y1 + slope * (point.x - boundary.x1);
-            
-            return point.y < yOnLine;
-        }
-
-        function drawDecisionBoundary() {
-            if (!decisionBoundary) return;
-            
-            const b = decisionBoundary;
-            
-            // Draw the decision boundary line
-            ctx.save();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 4;
-            ctx.setLineDash([10, 5]);
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-            ctx.shadowBlur = 10;
-            
-            ctx.beginPath();
-            ctx.moveTo(b.x1, b.y1);
-            ctx.lineTo(b.x2, b.y2);
-            ctx.stroke();
-            
-            ctx.restore();
-            
-            // Draw label
-            const midX = (b.x1 + b.x2) / 2;
-            const midY = (b.y1 + b.y2) / 2;
-            
-            ctx.save();
-            ctx.fillStyle = 'white';
-            ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
-            ctx.lineWidth = 3;
-            ctx.font = 'bold 16px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            
-            const label = 'Decision Boundary';
-            ctx.strokeText(label, midX, midY - 10);
-            ctx.fillText(label, midX, midY - 10);
-            
-            ctx.restore();
-        }
-
-        // ============================================
-        // EVENT HANDLERS
-        // ============================================
-        
-        // Slider updates
-        epochsSlider.addEventListener('input', (e) => {
-            epochsValue.textContent = e.target.value;
-        });
-
-        learningRateSlider.addEventListener('input', (e) => {
-            learningRateValue.textContent = parseFloat(e.target.value).toFixed(3);
-        });
-
-        // Checkbox updates
-        useStepFunctionCheck.addEventListener('change', (e) => {
-            if (wasmReady) {
-                goSetActivation(e.target.checked);
-                logToConsole(e.target.checked ? 
-                    '🔧 Switched to Step Function (Perceptron)' : 
-                    '🔧 Switched to Sigmoid activation');
-            }
-        });
-
-        showBoundaryCheck.addEventListener('change', () => {
-            redrawCanvas();
-        });
-
-        colorRegionsCheck.addEventListener('change', () => {
-            redrawCanvas();
-        });
-
-        // Train button
-        trainBtn.addEventListener('click', async () => {
-            if (!wasmReady) return;
-            
-            const usaCount = soldiers.filter(s => s.country === 'usa').length;
-            const russiaCount = soldiers.filter(s => s.country === 'russia').length;
-            
-            if (usaCount === 0 || russiaCount === 0) {
-                logToConsole('⚠️ Need both USA and Russia soldiers to train!', 'warning');
-                return;
-            }
-            
-            // Disable button during training
-            trainBtn.disabled = true;
-            trainBtn.textContent = '⏳ Training...';
-            statusValue.textContent = 'Training...';
-            trainingStats.style.display = 'grid';
-            
-            logToConsole('🎓 Preparing training data...', 'info');
-            
-            // Prepare data
-            const dataCount = goPrepareTrainingData();
-            
-            // Get parameters
-            const epochs = parseInt(epochsSlider.value);
-            const learningRate = parseFloat(learningRateSlider.value);
-            
-            logToConsole(`🎓 Training with ${epochs} epochs, LR=${learningRate}`, 'info');
-            
-            // Train!
-            try {
-                const accuracyHistory = goTrainNeuron(epochs, learningRate);
-                const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
-                
-                // Get decision boundary
-                decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
-                
-                // Update UI
-                neuronTrained = true;
-                accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
-                statusValue.textContent = finalAccuracy >= 95 ? '✅ Trained' : '⚠️ Needs more training';
-                statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
-                
-                logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
-                
-                // Redraw with boundary
-                redrawCanvas();
-                
-            } catch (err) {
-                logToConsole(`❌ Training error: ${err.message}`, 'error');
-                statusValue.textContent = '❌ Failed';
-            }
-            
-            trainBtn.disabled = false;
-            trainBtn.textContent = '🎓 Train Neural Network';
-        });
-        
-        // Country selection
-        countryBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!wasmReady) return;
-                
-                countryBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                currentCountry = btn.dataset.country;
-                currentFlagEl.textContent = countries[currentCountry].flag;
-                currentCountryEl.textContent = countries[currentCountry].name;
-                logToConsole(`🎖️ Switched to ${countries[currentCountry].name} army`);
-            });
-        });
-
-        // Canvas click - Deploy soldier
-        canvas.addEventListener('click', (e) => {
-            if (!wasmReady) {
-                logToConsole('⚠️ Please wait for Go backend to load', 'warning');
-                return;
-            }
-            
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            
-            // Add to local array for rendering
-            soldiers.push({ x, y, country: currentCountry });
-            
-            // Send to Go backend
-            try {
-                const totalCount = goAddSoldier(x, y, currentCountry);
-                logToConsole(`${countries[currentCountry].flag} Deployed at (${x.toFixed(0)}, ${y.toFixed(0)}) - Total: ${totalCount}`);
-            } catch (err) {
-                logToConsole(`❌ Error calling Go: ${err.message}`, 'error');
-            }
-            
-            redrawCanvas();
-        });
-
-        // Clear button
-        clearBtn.addEventListener('click', () => {
-            if (!wasmReady) return;
-            
-            soldiers = [];
-            neuronTrained = false;
-            decisionBoundary = null;
-            
-            try {
-                goClearSoldiers();
-                logToConsole('🗑️ Battlefield cleared');
-            } catch (err) {
-                logToConsole(`❌ Error calling Go: ${err.message}`, 'error');
-            }
-            
-            trainingStats.style.display = 'none';
-            trainBtn.disabled = true;
-            
-            redrawCanvas();
-        });
-
-        // Window resize
-        window.addEventListener('resize', resizeCanvas);
-
-        // ============================================
-        // INITIALIZATION
-        // ============================================
-        
-        // Start WASM initialization
-        initWasm();
-        
-        // Setup canvas
-        resizeCanvas();
-    </script>
+    <script src="app.js"></script>
 </body>
 </html>

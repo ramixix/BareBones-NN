@@ -7,8 +7,32 @@ import (
 )
 
 // will set in getCanvasDimensions function by getting  the width and height from browser
-var canvasWidth float64 = 1
-var canvasHeight float64 = 1
+var (
+	currentNeuron *nn.Neuron
+	soldiers      []nn.Soldier
+	dataset       []nn.TrainingData
+	currentMode   nn.NetworkMode = nn.ModeSingleNeuron
+	canvasWidth   float64        = 1
+	canvasHeight  float64        = 1
+)
+
+func setMode(this js.Value, args []js.Value) interface{} {
+	mode := args[0].Int()
+	currentMode = nn.NetworkMode(mode)
+
+	fmt.Printf("🔧 Mode changed to: %s\n", currentMode.String())
+	fmt.Printf("   Max classes: %d\n", currentMode.MaxClasses())
+
+	soldiers = []nn.Soldier{}
+	dataset = []nn.TrainingData{}
+	currentNeuron = nil
+
+	return nil
+}
+
+func getMaxClasses(this js.Value, args []js.Value) interface{} {
+	return currentMode.MaxClasses()
+}
 
 func setCanvasDimensions(this js.Value, args []js.Value) interface{} {
 	canvasWidth = args[0].Float()
@@ -17,99 +41,15 @@ func setCanvasDimensions(this js.Value, args []js.Value) interface{} {
 	return nil
 }
 
-var classificationNeuron *nn.Neuron
-var soldiers []Soldeir
-var trainingDataset []nn.TrainingData
-
-type Soldeir struct {
-	X       float64
-	Y       float64
-	Country string
-}
-
 func initNeuron(this js.Value, args []js.Value) interface{} {
-	classificationNeuron = nn.NewNeuron(2)
-	trainingDataset = []nn.TrainingData{} // Reset training data
-
+	currentNeuron = nn.NewNeuron(2)
 	fmt.Println("The Neural Network initialized!")
-	fmt.Printf("intial wieghts : %.4f %.4f | Bias: %.4f\n", classificationNeuron.Weights[0], classificationNeuron.Weights[1], classificationNeuron.Bias)
+	currentNeuron.GetNeuronInfo()
 	return nil
 }
 
-func prepareTrainingData(this js.Value, args []js.Value) interface{} {
-	trainingDataset = []nn.TrainingData{}
-
-	usaCount := 0
-	russiaCount := 0
-
-	for _, soldier := range soldiers {
-		var target float64
-
-		if soldier.Country == "usa" {
-			target = 1.0
-			usaCount++
-		} else if soldier.Country == "russia" {
-			target = 0.0
-			russiaCount++
-		} else {
-			continue // Skip other countries for now
-		}
-
-		normalizedX := soldier.X / canvasWidth
-		normalizedY := soldier.Y / canvasHeight
-
-		trainingDataset = append(trainingDataset, nn.TrainingData{
-			Inputs: []float64{normalizedX, normalizedY},
-			Target: target,
-		})
-		fmt.Printf("   %s: (%.0f, %.0f) → normalized (%.4f, %.4f) → target=%.0f\n",
-			soldier.Country, soldier.X, soldier.Y, normalizedX, normalizedY, target)
-	}
-
-	fmt.Printf("📊 Training data prepared:\n")
-	fmt.Printf("   🇺🇸 USA soldiers: %d\n", usaCount)
-	fmt.Printf("   🇷🇺 Russia soldiers: %d\n", russiaCount)
-	fmt.Printf("   Total examples: %d\n", len(trainingDataset))
-
-	return len(trainingDataset)
-}
-
-func trainNeuron(this js.Value, args []js.Value) interface{} {
-	if classificationNeuron == nil {
-		fmt.Println("❌ Please initialize neuron first!")
-		return nil
-	}
-
-	if len(trainingDataset) == 0 {
-		fmt.Println("❌ No training data! Place USA and Russia soldiers first.")
-		return nil
-	}
-
-	epochNum := args[0].Int()
-	learningRate := args[1].Float()
-
-	fmt.Printf("🎓 Starting training...\n")
-	fmt.Printf("   Epochs: %d\n", epochNum)
-	fmt.Printf("   Learning rate: %.3f\n", learningRate)
-	fmt.Printf("   Training examples: %d\n", len(trainingDataset))
-
-	accuracyHistory := classificationNeuron.TrainBatch(trainingDataset, epochNum, learningRate)
-
-	finalAccuracy := accuracyHistory[len(accuracyHistory)-1]
-	fmt.Printf("✅ Training complete!\n")
-	fmt.Printf("   Final accuracy: %.1f%%\n", finalAccuracy*100)
-	fmt.Printf("   New weights: [%.4f, %.4f]\n", classificationNeuron.Weights[0], classificationNeuron.Weights[1])
-	fmt.Printf("   New bias: %.4f\n", classificationNeuron.Bias)
-
-	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
-	for i, acc := range accuracyHistory {
-		jsArray.SetIndex(i, acc*100)
-	}
-	return jsArray
-}
-
-func testNeuronPrediction(this js.Value, args []js.Value) interface{} {
-	if classificationNeuron == nil {
+func testPrediction(this js.Value, args []js.Value) interface{} {
+	if currentNeuron == nil {
 		fmt.Println("❌ Neuron not initialized yet!")
 		return nil
 	}
@@ -117,13 +57,18 @@ func testNeuronPrediction(this js.Value, args []js.Value) interface{} {
 	normalized_y := args[1].Float() / canvasWidth
 
 	input := []float64{normalized_x, normalized_y}
-	output, net := classificationNeuron.Forward(input)
-	// output := classificationNeuron.Forward(input)
+	net := currentNeuron.Forward(input)
+	prediction := net[0]
+
+	binaryPrediction := 0.0
+	if prediction >= 0.5 {
+		binaryPrediction = 1.0
+	}
 
 	fmt.Printf("📍 Testing point (%.0f, %.0f):\n", normalized_x, normalized_y)
-	fmt.Printf("   z = %.4f\n", net)
-	fmt.Printf("   Prediction: %.0f ", output)
-	return output
+	fmt.Printf("   Prediction: %.0f ", prediction)
+	fmt.Printf("   Binary: %.0f\n", binaryPrediction)
+	return prediction
 }
 
 // Returns: interface{} means it can return any type (like 'any' in TypeScript)
@@ -137,7 +82,15 @@ func addSoldier(this js.Value, args []js.Value) interface{} {
 		return nil
 	}
 
-	newSoldier := Soldeir{X: args[0].Float(), Y: args[1].Float(), Country: args[2].String()}
+	x := args[0].Float()
+	y := args[1].Float()
+	country := args[2].String()
+
+	if !nn.IsValidCountry(country) {
+		fmt.Printf("❌ Invalid country: %s\n", country)
+		return nil
+	}
+	newSoldier := nn.Soldier{X: x, Y: y, Country: country}
 
 	soldiers = append(soldiers, newSoldier)
 	fmt.Printf("[debug] Go received: %s soldier at (%.2f, %.2f) - Total: %d\n", args[2].String(), args[0].Float(), args[1].Float(), len(soldiers))
@@ -147,8 +100,8 @@ func addSoldier(this js.Value, args []js.Value) interface{} {
 
 // removes all soldiers from the battlefield
 func clearSoldiers(this js.Value, args []js.Value) interface{} {
-	soldiers = []Soldeir{}
-	trainingDataset = []nn.TrainingData{}
+	soldiers = []nn.Soldier{}
+	dataset = []nn.TrainingData{}
 	fmt.Println("[debug] All soldiers cleared from Go backend")
 	return nil
 }
@@ -172,39 +125,72 @@ func getCountBySoldiersCountry(this js.Value, args []js.Value) interface{} {
 	return count
 }
 
+func prepareTrainingData(this js.Value, args []js.Value) interface{} {
+	if len(args) < 2 {
+		fmt.Println("❌ Error: need 2 country names for binary classification")
+		return 0
+	}
+
+	class0 := args[0].String()
+	class1 := args[1].String()
+
+	// Prepare binary dataset
+	dataset = nn.PrepareDatasetBinary(soldiers, class0, class1, canvasWidth, canvasHeight)
+
+	// Validate
+	if err := nn.ValidateDataset(dataset); err != nil {
+		fmt.Printf("❌ Dataset validation failed: %v\n", err)
+		return 0
+	}
+
+	return len(dataset)
+}
+
+func trainNeuron(this js.Value, args []js.Value) interface{} {
+	if currentNeuron == nil {
+		fmt.Println("❌ Please initialize neuron first!")
+		return nil
+	}
+
+	if len(dataset) == 0 {
+		fmt.Println("❌ No training data! Place USA and Russia soldiers first.")
+		return nil
+	}
+
+	epochNum := args[0].Int()
+	learningRate := args[1].Float()
+
+	config := nn.TrainingConfig{EpochNum: epochNum, LearningRate: learningRate}
+
+	fmt.Printf("🎓 Starting training...\n")
+	fmt.Printf("   Epochs: %d\n", epochNum)
+	fmt.Printf("   Learning rate: %.3f\n", learningRate)
+	fmt.Printf("   Training examples: %d\n", len(dataset))
+
+	accuracyHistory := nn.TrainBatch(currentNeuron, dataset, config)
+
+	fmt.Printf("✅ Training complete!\n")
+	fmt.Printf("   New weights: [%.4f, %.4f]\n", currentNeuron.Weights[0], currentNeuron.Weights[1])
+	fmt.Printf("   New bias: %.4f\n", currentNeuron.Bias)
+
+	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
+	for i, acc := range accuracyHistory {
+		jsArray.SetIndex(i, acc*100)
+	}
+	return jsArray
+}
+
 func getDecisionBoundary(this js.Value, args []js.Value) interface{} {
-	if classificationNeuron == nil {
+	if currentNeuron == nil {
 		return nil
 	}
 
 	width := args[0].Float()
 	height := args[1].Float()
 
-	w1 := classificationNeuron.Weights[0]
-	w2 := classificationNeuron.Weights[1]
-	b := classificationNeuron.Bias
+	x1, y1, x2, y2 := currentNeuron.GetDecisionBoundary(width, height)
 
-	// Decision boundary: w1*x + w2*y + b = 0
-	// Solve for y: y = -(w1/w2)*x - (b/w2)
-
-	var x1, y1, x2, y2 float64
-
-	if w2 == 0 {
-		// Vertical line
-		x1 = -b / w1
-		y1 = 0
-		x2 = x1
-		y2 = height
-	} else {
-		// Normal line from left to right edge
-		x1 = 0
-		y1 = -(w1*x1 + b) / w2
-
-		x2 = width
-		y2 = -(w1*x2 + b) / w2
-	}
-
-	// Return as JavaScript object
+	// Return as JS object
 	result := make(map[string]interface{})
 	result["x1"] = x1
 	result["y1"] = y1
@@ -214,38 +200,60 @@ func getDecisionBoundary(this js.Value, args []js.Value) interface{} {
 	return result
 }
 
+func getNeuronWeights(this js.Value, args []js.Value) interface{} {
+	if currentNeuron == nil {
+		return nil
+	}
+
+	result := make(map[string]interface{})
+	result["w1"] = currentNeuron.Weights[0]
+	result["w2"] = currentNeuron.Weights[1]
+	result["bias"] = currentNeuron.Bias
+	// result["activation"] = currentNeuron.GetActivationName()
+
+	return result
+}
+
 func main() {
-	// Create a channel to keep the program running
-	// Without this, the program would exit immediately
-	loop_channel := make(chan struct{})
+	done := make(chan struct{})
 
-	fmt.Println("[debug] Starting of main function in main.go")
+	fmt.Println("🚀 Neural Battlefield Go Backend Starting...")
+	fmt.Println("📦 Organized Architecture - Phase 1: Single Neuron")
 
-	// Register our Go functions so JavaScript can call them
-	// js.Global() gives us access to the JavaScript global scope (window)
-	// We're adding our functions to 'window' object
+	// Mode management
+	js.Global().Set("goSetMode", js.FuncOf(setMode))
+	js.Global().Set("goGetMaxClasses", js.FuncOf(getMaxClasses))
+
+	// Neuron initialization
+	js.Global().Set("goInitNeuron", js.FuncOf(initNeuron))
+	// js.Global().Set("goSetActivation", js.FuncOf(setActivation))
+
+	// Soldier management
 	js.Global().Set("goAddSoldier", js.FuncOf(addSoldier))
 	js.Global().Set("goClearSoldiers", js.FuncOf(clearSoldiers))
 	js.Global().Set("goGetSoldierCount", js.FuncOf(getSoldierCount))
-	js.Global().Set("goGetCountBySoldiersCountry", js.FuncOf(getCountBySoldiersCountry))
+	js.Global().Set("goGetSoldiersByCountry", js.FuncOf(getCountBySoldiersCountry))
 
-	js.Global().Set("goInitNeuron", js.FuncOf(initNeuron))
-	js.Global().Set("goPrepareTrainingData", js.FuncOf(prepareTrainingData))
-	js.Global().Set("goTrainNeuron", js.FuncOf(trainNeuron))
-	js.Global().Set("goTestNeuronPrediction", js.FuncOf(testNeuronPrediction))
-	js.Global().Set("goGetDecisionBoundary", js.FuncOf(getDecisionBoundary))
-
+	// Canvas
 	js.Global().Set("goSetCanvasDimensions", js.FuncOf(setCanvasDimensions))
 
-	fmt.Println("✅ Go functions registered and ready!")
-	fmt.Println("📍 Available functions:")
-	fmt.Println("   - goAddSoldier(x, y, country)")
-	fmt.Println("   - goClearSoldiers()")
-	fmt.Println("   - goGetSoldierCount()")
-	fmt.Println("   - goGetCountBySoldiersCountry(country)")
-	fmt.Println("   - goInitNeuron()")
-	fmt.Println("   - goTestPrediction(x, y)")
+	// Training (Phase 1)
+	js.Global().Set("goPrepareTrainingData", js.FuncOf(prepareTrainingData))
+	js.Global().Set("goTrainNeuron", js.FuncOf(trainNeuron))
 
-	// Block forever so Go keeps running
-	<-loop_channel
+	// Prediction & Visualization
+	js.Global().Set("goTestPrediction", js.FuncOf(testPrediction))
+	js.Global().Set("goGetDecisionBoundary", js.FuncOf(getDecisionBoundary))
+	js.Global().Set("goGetNeuronWeights", js.FuncOf(getNeuronWeights))
+
+	fmt.Println("\n✅ All functions registered!")
+	fmt.Println("\n📍 Available Functions:")
+	fmt.Println("   Mode: goSetMode(mode), goGetMaxClasses()")
+	fmt.Println("   Init: goInitNeuron(useStep), goSetActivation(useStep)")
+	fmt.Println("   Soldiers: goAddSoldier(x,y,country), goClearSoldiers()")
+	fmt.Println("   Training: goPrepareTrainingData(class0,class1), goTrainNeuron(epochs,lr)")
+	fmt.Println("   Visualization: goGetDecisionBoundary(w,h), goGetNeuronWeights()")
+	fmt.Println("\n🎮 Ready for Phase 1: Single Neuron Binary Classification!\n")
+
+	<-done
 }
