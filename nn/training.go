@@ -23,7 +23,7 @@ func TrainBatch(model Trainable, dataset []TrainingData, config TrainingConfig) 
 
 		totalError := 0.0
 		for _, data := range dataset {
-			err := model.Train(data.Inputs, float64(data.Targets[0]), config.LearningRate)
+			err := model.Train(data.Inputs, data.Targets, config.LearningRate)
 			totalError += err
 		}
 
@@ -89,51 +89,51 @@ func PrepareDatasetBinary(soldiers []Soldier, class0Name, class1Name string, can
 	return dataset
 }
 
-func PrepareDatasetMultiClass(soldiers []Soldier, canvasWidth, canvasHeight float64) []TrainingData {
-	dataset := []TrainingData{}
+// func PrepareDatasetMultiClass(soldiers []Soldier, canvasWidth, canvasHeight float64) []TrainingData {
+// 	dataset := []TrainingData{}
 
-	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
-	fmt.Printf("   Classes: %v\n", ValidCountries)
-	fmt.Printf("   Canvas: %.0fx%.0f\n\n", canvasWidth, canvasHeight)
+// 	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
+// 	fmt.Printf("   Classes: %v\n", ValidCountries)
+// 	fmt.Printf("   Canvas: %.0fx%.0f\n\n", canvasWidth, canvasHeight)
 
-	// Count soldiers per country
-	countMap := make(map[string]int)
+// 	// Count soldiers per country
+// 	countMap := make(map[string]int)
 
-	for _, soldier := range soldiers {
-		// Get country index
-		idx := GetCountryIndex(soldier.Country)
-		if idx == -1 {
-			// Invalid country, skip
-			continue
-		}
+// 	for _, soldier := range soldiers {
+// 		// Get country index
+// 		idx := GetCountryIndex(soldier.Country)
+// 		if idx == -1 {
+// 			// Invalid country, skip
+// 			continue
+// 		}
 
-		// Create one-hot encoding
-		targets := make([]float64, len(ValidCountries))
-		targets[idx] = 1.0
+// 		// Create one-hot encoding
+// 		targets := make([]float64, len(ValidCountries))
+// 		targets[idx] = 1.0
 
-		// Normalize coordinates
-		normalizedX := soldier.X / canvasWidth
-		normalizedY := soldier.Y / canvasHeight
+// 		// Normalize coordinates
+// 		normalizedX := soldier.X / canvasWidth
+// 		normalizedY := soldier.Y / canvasHeight
 
-		dataset = append(dataset, TrainingData{
-			Inputs:  []float64{normalizedX, normalizedY},
-			Targets: targets,
-			Label:   soldier.Country,
-		})
+// 		dataset = append(dataset, TrainingData{
+// 			Inputs:  []float64{normalizedX, normalizedY},
+// 			Targets: targets,
+// 			Label:   soldier.Country,
+// 		})
 
-		countMap[soldier.Country]++
-	}
+// 		countMap[soldier.Country]++
+// 	}
 
-	fmt.Printf("✅ Dataset prepared:\n")
-	for _, country := range ValidCountries {
-		if count, exists := countMap[country]; exists {
-			fmt.Printf("   %s: %d soldiers\n", country, count)
-		}
-	}
-	fmt.Printf("   Total: %d examples\n\n", len(dataset))
+// 	fmt.Printf("✅ Dataset prepared:\n")
+// 	for _, country := range ValidCountries {
+// 		if count, exists := countMap[country]; exists {
+// 			fmt.Printf("   %s: %d soldiers\n", country, count)
+// 		}
+// 	}
+// 	fmt.Printf("   Total: %d examples\n\n", len(dataset))
 
-	return dataset
-}
+// 	return dataset
+// }
 
 // ValidateDataset checks if dataset is valid for training
 func ValidateDataset(dataset []TrainingData) error {

@@ -306,6 +306,7 @@
             border-radius: 12px;
             backdrop-filter: blur(10px);
         }
+        
 
         .training-header h3 {
             margin-bottom: 15px;
@@ -414,7 +415,8 @@
             flex: 1;
             position: relative;
             overflow: hidden;
-            min-height: 500px;
+            min-height: 600px;
+            height: calc(100vh - 80px);
         }
 
         canvas {
@@ -540,6 +542,7 @@
             visibility: visible;
             opacity: 1;
         }
+        
     </style>
 </head>
 <body>
@@ -570,7 +573,7 @@
                         </span>
                     </button>
                     
-                    <button class="mode-btn tooltip" data-mode="1" disabled>
+                    <button class="mode-btn tooltip" data-mode="1">
                         <div class="mode-icon">🔵🔵🔵</div>
                         <div class="mode-name">Single Layer</div>
                         <div class="mode-desc">Phase 2 (Coming Soon)</div>

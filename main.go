@@ -9,6 +9,7 @@ import (
 // will set in getCanvasDimensions function by getting  the width and height from browser
 var (
 	currentNeuron *nn.Neuron
+	currentLayer  *nn.Layer
 	soldiers      []nn.Soldier
 	dataset       []nn.TrainingData
 	currentMode   nn.NetworkMode = nn.ModeSingleNeuron
@@ -26,6 +27,7 @@ func setMode(this js.Value, args []js.Value) interface{} {
 	soldiers = []nn.Soldier{}
 	dataset = []nn.TrainingData{}
 	currentNeuron = nil
+	currentLayer = nil
 
 	return nil
 }
@@ -45,6 +47,14 @@ func initNeuron(this js.Value, args []js.Value) interface{} {
 	currentNeuron = nn.NewNeuron(2)
 	fmt.Println("The Neural Network initialized!")
 	currentNeuron.GetNeuronInfo()
+	return nil
+}
+
+func initLayer(this js.Value, args []js.Value) interface{} {
+	numClasses := args[0].Int()
+	fmt.Printf("🧠 Initializing layer with %d neurons (multi-class)\n", numClasses)
+	currentLayer = nn.NewLayer(numClasses, 2)
+	currentLayer.PrintLayerInfo()
 	return nil
 }
 
@@ -214,6 +224,113 @@ func getNeuronWeights(this js.Value, args []js.Value) interface{} {
 	return result
 }
 
+func prepareTrainingDataMultiClass(this js.Value, args []js.Value) interface{} {
+	jsCountries := args[0]
+	numCountries := jsCountries.Length()
+
+	activeCountries := make([]string, numCountries)
+	for i := range numCountries {
+		activeCountries[i] = jsCountries.Index(i).String()
+	}
+
+	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
+	fmt.Printf("   Active countries: %v\n", activeCountries)
+
+	countryToIndex := make(map[string]int)
+	for index, country := range activeCountries {
+		countryToIndex[country] = index
+	}
+
+	dataset = []nn.TrainingData{}
+	countMap := make(map[string]int)
+	for _, soldier := range soldiers {
+		countryIndex, exists := countryToIndex[soldier.Country]
+		if !exists {
+			// Skip soldiers from non-active countries
+			continue
+		}
+		targets := make([]float64, numCountries)
+		targets[countryIndex] = 1.0
+
+		normalized_x := soldier.X / canvasWidth
+		normalized_y := soldier.Y / canvasHeight
+		inputs := []float64{normalized_x, normalized_y}
+
+		dataset = append(dataset, nn.TrainingData{
+			Inputs:  inputs,
+			Targets: targets,
+			Label:   soldier.Country,
+		})
+		countMap[soldier.Country] += 1
+
+	}
+	err := nn.ValidateDataset(dataset)
+	if err != nil {
+		fmt.Printf("❌ Dataset validation failed: %v\n", err)
+		return 0
+	}
+	fmt.Printf("✅ Dataset prepared:\n")
+
+	for _, country := range activeCountries {
+		if count, exists := countMap[country]; exists {
+			fmt.Printf("   %s: %d soldiers\n", country, count)
+		}
+	}
+	fmt.Printf("   Total: %d examples\n\n", len(dataset))
+
+	return len(dataset)
+}
+
+func trainLayer(this js.Value, args []js.Value) interface{} {
+	if currentLayer == nil {
+		fmt.Println("❌ No layer initialized!")
+		return nil
+	}
+
+	if len(dataset) == 0 {
+		fmt.Println("❌ No training data! Call prepareTrainingDataMultiClass first.")
+		return nil
+	}
+
+	epochs := args[0].Int()
+	learningRate := args[1].Float()
+
+	config := nn.TrainingConfig{EpochNum: epochs, LearningRate: learningRate}
+
+	accuracyHistory := nn.TrainBatch(currentLayer, dataset, config)
+
+	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
+	for i, acc := range accuracyHistory {
+		jsArray.SetIndex(i, acc*100)
+	}
+	return jsArray
+}
+
+func getLayerProbabilities(this js.Value, args []js.Value) interface{} {
+	if currentLayer == nil {
+		return nil
+	}
+
+	x := args[0].Float()
+	y := args[1].Float()
+
+	// Normalize
+	normalizedX := x / canvasWidth
+	normalizedY := y / canvasHeight
+	inputs := []float64{normalizedX, normalizedY}
+
+	// Get probabilities
+	probabilities := currentLayer.Forward(inputs)
+
+	// Convert to JS array
+	jsArray := js.Global().Get("Array").New(len(probabilities))
+	for i, prob := range probabilities {
+		jsArray.SetIndex(i, prob)
+	}
+
+	return jsArray
+}
+
 func main() {
 	done := make(chan struct{})
 
@@ -227,6 +344,12 @@ func main() {
 	// Neuron initialization
 	js.Global().Set("goInitNeuron", js.FuncOf(initNeuron))
 	// js.Global().Set("goSetActivation", js.FuncOf(setActivation))
+
+	// Layer initialization
+	js.Global().Set("goInitLayer", js.FuncOf(initLayer))
+	js.Global().Set("goPrepareTrainingDataMultiClass", js.FuncOf(prepareTrainingDataMultiClass))
+	js.Global().Set("goTrainLayer", js.FuncOf(trainLayer))
+	js.Global().Set("goGetLayerProbabilities", js.FuncOf(getLayerProbabilities))
 
 	// Soldier management
 	js.Global().Set("goAddSoldier", js.FuncOf(addSoldier))

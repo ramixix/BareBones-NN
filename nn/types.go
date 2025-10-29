@@ -14,7 +14,7 @@ type Trainable interface {
 	// Forward pass: given inputs, return predictions
 	Forward(inputs []float64) []float64
 	// Train on one example: update weights based on error. Returns error value for monitoring
-	Train(inputs []float64, targets float64, learningRate float64) float64
+	Train(inputs []float64, targets []float64, learningRate float64) float64
 	// Calculate accuracy on a dataset
 	GetAccuracy(dataset []TrainingData) float64
 }

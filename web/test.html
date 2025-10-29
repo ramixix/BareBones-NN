@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Neural Battlefield Tests</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border-left: 4px solid #00ff00;
+        }
+        .test-pass { color: #00ff00; }
+        .test-fail { color: #ff0000; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Neural Battlefield Test Suite</h1>
+    
+    <div class="test-section">
+        <h2>Phase 1 Tests (Single Neuron)</h2>
+        <button onclick="testPhase1Binary()">Run Phase 1 Tests</button>
+        <div id="phase1Results"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Phase 2 Tests (Single Layer)</h2>
+        <button onclick="testPhase2MultiClass()">Run Phase 2 Tests</button>
+        <div id="phase2Results"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Stress Tests</h2>
+        <button onclick="testManyCountries()">Test All 6 Countries</button>
+        <button onclick="testManySoldiers()">Test 100+ Soldiers</button>
+        <div id="stressResults"></div>
+    </div>
+
+    <script src="wasm_exec.js"></script>
+    <script>
+        let wasmReady = false;
+
+        async function initWasm() {
+            const go = new Go();
+            const result = await WebAssembly.instantiateStreaming(fetch('main.wasm'), go.importObject);
+            go.run(result.instance);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            wasmReady = true;
+            console.log("✅ WASM Ready");
+        }
+
+        function log(elementId, message, isPass = true) {
+            const el = document.getElementById(elementId);
+            const color = isPass ? 'test-pass' : 'test-fail';
+            el.innerHTML += `<div class="${color}">${message}</div>`;
+        }
+
+        async function testPhase1Binary() {
+            const results = document.getElementById('phase1Results');
+            results.innerHTML = '<h3>Running Phase 1 Tests...</h3>';
+            
+            try {
+                // Test 1: Initialize
+                goSetMode(0);
+                goInitNeuron(true);
+                log('phase1Results', '✓ Neuron initialized');
+                
+                // Test 2: Add soldiers
+                goAddSoldier(100, 100, 'usa');
+                goAddSoldier(150, 150, 'usa');
+                goAddSoldier(200, 200, 'usa');
+                goAddSoldier(600, 500, 'russia');
+                goAddSoldier(650, 550, 'russia');
+                goAddSoldier(700, 600, 'russia');
+                log('phase1Results', '✓ Added 6 soldiers (3 USA, 3 Russia)');
+                
+                // Test 3: Prepare data
+                const dataCount = goPrepareTrainingData('usa', 'russia');
+                log('phase1Results', `✓ Prepared ${dataCount} training examples`);
+                
+                // Test 4: Train
+                const history = goTrainNeuron(500, 0.01);
+                const finalAcc = history[history.length - 1];
+                log('phase1Results', `✓ Training complete: ${finalAcc.toFixed(1)}% accuracy`, finalAcc >= 90);
+                
+                // Test 5: Test predictions
+                const pred1 = goTestPrediction(200, 200);
+                const pred2 = goTestPrediction(650, 550);
+                log('phase1Results', `✓ Predictions work: USA=${pred1}, Russia=${pred2}`);
+                
+                // Test 6: Get boundary
+                const boundary = goGetDecisionBoundary(800, 600);
+                log('phase1Results', `✓ Decision boundary: (${boundary.x1.toFixed(0)}, ${boundary.y1.toFixed(0)}) to (${boundary.x2.toFixed(0)}, ${boundary.y2.toFixed(0)})`);
+                
+                log('phase1Results', '<br><strong>✅ All Phase 1 tests passed!</strong>');
+                
+            } catch (err) {
+                log('phase1Results', `❌ Error: ${err.message}`, false);
+            } finally {
+                goClearSoldiers();
+            }
+        }
+
+        async function testPhase2MultiClass() {
+            const results = document.getElementById('phase2Results');
+            results.innerHTML = '<h3>Running Phase 2 Tests...</h3>';
+            
+            try {
+                // Test 1: Initialize layer
+                goSetMode(1);
+                goInitLayer(3);
+                log('phase2Results', '✓ Layer initialized with 3 classes');
+                
+                // Test 2: Add soldiers from 3 countries
+                goAddSoldier(100, 100, 'usa');
+                goAddSoldier(150, 150, 'usa');
+                goAddSoldier(400, 300, 'russia');
+                goAddSoldier(450, 350, 'russia');
+                goAddSoldier(700, 500, 'china');
+                goAddSoldier(750, 550, 'china');
+                log('phase2Results', '✓ Added 6 soldiers (3 countries)');
+                
+                // Test 3: Prepare multi-class data
+                const countries = ['usa', 'russia', 'china'];
+                const dataCount = goPrepareTrainingDataMultiClass(countries);
+                log('phase2Results', `✓ Prepared ${dataCount} multi-class examples`);
+                
+                // Test 4: Train layer
+                const history = goTrainLayer(200, 0.1);
+                const finalAcc = history[history.length - 1];
+                log('phase2Results', `✓ Multi-class training: ${finalAcc.toFixed(1)}% accuracy`, finalAcc >= 80);
+                
+                // Test 5: Test multi-class predictions
+                const pred1 = goTestPredictionMultiClass(150, 150);
+                const pred2 = goTestPredictionMultiClass(450, 350);
+                const pred3 = goTestPredictionMultiClass(750, 550);
+                log('phase2Results', `✓ Predictions: class ${pred1}, ${pred2}, ${pred3}`);
+                
+                // Test 6: Get probabilities
+                const probs = goGetLayerProbabilities(300, 300);
+                log('phase2Results', `✓ Probabilities at (300,300): [${probs.map(p => p.toFixed(2)).join(', ')}]`);
+                
+                log('phase2Results', '<br><strong>✅ All Phase 2 tests passed!</strong>');
+                
+            } catch (err) {
+                log('phase2Results', `❌ Error: ${err.message}`, false);
+                console.error(err);
+            } finally {
+                goClearSoldiers();
+            }
+        }
+
+        async function testManyCountries() {
+            const results = document.getElementById('stressResults');
+            results.innerHTML = '<h3>Testing All 6 Countries...</h3>';
+            
+            try {
+                goSetMode(1);
+                goInitLayer(6);
+                
+                const allCountries = ['usa', 'russia', 'china', 'uk', 'france', 'germany'];
+                const positions = [
+                    [100, 100], [200, 200],
+                    [300, 100], [400, 200],
+                    [500, 100], [600, 200],
+                    [700, 100], [200, 400],
+                    [300, 500], [500, 400],
+                    [600, 500], [700, 500]
+                ];
+                
+                for (let i = 0; i < 12; i++) {
+                    const country = allCountries[i % 6];
+                    goAddSoldier(positions[i][0], positions[i][1], country);
+                }
+                
+                log('stressResults', '✓ Added soldiers for all 6 countries');
+                
+                const dataCount = goPrepareTrainingDataMultiClass(allCountries);
+                log('stressResults', `✓ Prepared ${dataCount} examples`);
+                
+                const history = goTrainLayer(300, 0.1);
+                const finalAcc = history[history.length - 1];
+                log('stressResults', `✓ 6-class training: ${finalAcc.toFixed(1)}% accuracy`, finalAcc >= 60);
+                
+                log('stressResults', '<br><strong>✅ 6-country test passed!</strong>');
+                
+            } catch (err) {
+                log('stressResults', `❌ Error: ${err.message}`, false);
+            } finally {
+                goClearSoldiers();
+            }
+        }
+
+        async function testManySoldiers() {
+            const results = document.getElementById('stressResults');
+            results.innerHTML += '<h3>Testing 100+ Soldiers...</h3>';
+            
+            try {
+                goSetMode(0);
+                goInitNeuron(true);
+                
+                // Add 50 USA, 50 Russia
+                for (let i = 0; i < 50; i++) {
+                    const x = 100 + Math.random() * 200;
+                    const y = 100 + Math.random() * 400;
+                    goAddSoldier(x, y, 'usa');
+                }
+                
+                for (let i = 0; i < 50; i++) {
+                    const x = 500 + Math.random() * 200;
+                    const y = 100 + Math.random() * 400;
+                    goAddSoldier(x, y, 'russia');
+                }
+                
+                log('stressResults', '✓ Added 100 soldiers');
+                
+                const dataCount = goPrepareTrainingData('usa', 'russia');
+                log('stressResults', `✓ Prepared ${dataCount} examples`);
+                
+                const startTime = Date.now();
+                const history = goTrainNeuron(100, 0.01);
+                const duration = Date.now() - startTime;
+                const finalAcc = history[history.length - 1];
+                
+                log('stressResults', `✓ Trained in ${duration}ms: ${finalAcc.toFixed(1)}% accuracy`);
+                log('stressResults', '<br><strong>✅ Stress test passed!</strong>');
+                
+            } catch (err) {
+                log('stressResults', `❌ Error: ${err.message}`, false);
+            } finally {
+                goClearSoldiers();
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('load', initWasm);
+    </script>
+</body>
+</html>

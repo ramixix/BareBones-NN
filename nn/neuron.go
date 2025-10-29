@@ -65,10 +65,10 @@ func (n *Neuron) TestPrediction(x, y float64) {
 	fmt.Printf("Output : %.4f\n", output)
 }
 
-func (n *Neuron) Train(inputs []float64, target float64, learningRate float64) float64 {
+func (n *Neuron) Train(inputs []float64, target []float64, learningRate float64) float64 {
 	prediction := n.Forward(inputs)
-	err := target - prediction[0]
-	fmt.Printf("Inputs: %v, target: %f , prediction: %f , error: %f | weights : %v\n", inputs, target, prediction[0], err, n.Weights)
+	err := target[0] - prediction[0]
+	fmt.Printf("Inputs: %v, target: %f , prediction: %f , error: %f | weights : %v\n", inputs, target[0], prediction[0], err, n.Weights)
 	if err != 0.0 {
 		for i := range n.Weights {
 			n.Weights[i] += (learningRate * err * inputs[i])

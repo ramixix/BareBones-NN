@@ -35,6 +35,7 @@ let currentMode = 0; // 0=SingleNeuron, 1=SingleLayer, 2=DeepNetwork
 let soldiers = [];
 let selectedCountries = new Set();
 let worldMapImg = null;
+let activeCountriesArray = [];
 
 // Country configurations
 const countries = {
@@ -188,7 +189,17 @@ function onModeChange(newMode) {
     // Update Go backend
     if (wasmReady) {
         goSetMode(newMode);
-        logToConsole(`🔧 Mode changed to: ${modeExplanations[newMode].title}`, 'info');
+        if (newMode === 0) {
+            // Single Neuron mode
+            goInitNeuron(useStepFunctionCheck.checked);
+            logToConsole('🔧 Mode: Single Neuron (Binary Classification)', 'info');
+            instructionTextEl.textContent = 'Select 2 countries, place soldiers, then train!';
+        } else if (newMode === 1) {
+            // Single Layer mode (Phase 2)
+            logToConsole('🔧 Mode: Single Layer Multi-Neuron (Multi-Class)', 'info');
+            instructionTextEl.textContent = 'Select 2-6 countries, place soldiers, then train!';
+            // Layer will be initialized when training starts
+        }
     }
 }
 
@@ -255,26 +266,45 @@ function drawSoldier(x, y, country) {
 function updateCounts() {
     totalCountEl.textContent = soldiers.length;
     
-    // Update train button state
-    if (wasmReady && selectedCountries.size === 2) {
-        trainBtn.disabled = false;
+    // Update train button state based on mode
+    if (wasmReady) {
+        if (currentMode === 0) {
+            // Single Neuron: need exactly 2 countries
+            trainBtn.disabled = selectedCountries.size !== 2;
+        } else if (currentMode === 1) {
+            // Single Layer: need at least 2 countries
+            trainBtn.disabled = selectedCountries.size < 2;
+        }
     } else {
         trainBtn.disabled = true;
     }
 }
 
 function checkCountryLimit() {
-    // In single neuron mode, disable countries after 2 are selected
-    if (currentMode === 0 && selectedCountries.size >= 2) {
-        countryBtns.forEach(btn => {
-            if (!selectedCountries.has(btn.dataset.country)) {
-                btn.disabled = true;
-                btn.style.opacity = '0.3';
+    if (currentMode === 0) {
+        // Single Neuron mode: max 2 countries
+        if (selectedCountries.size >= 2) {
+            countryBtns.forEach(btn => {
+                if (!selectedCountries.has(btn.dataset.country)) {
+                    btn.disabled = true;
+                    btn.style.opacity = '0.3';
+                }
+            });
+            
+            if (selectedCountries.size === 2) {
+                logToConsole('🔒 Two countries selected. Others disabled (Single Neuron mode)', 'warning');
             }
-        });
+        }
+    } else if (currentMode === 1) {
+        // Single Layer mode: 2-6 countries allowed
+        if (selectedCountries.size >= 2) {
+            // Enable training once we have at least 2 countries
+            trainBtn.disabled = false;
+        }
         
-        if (selectedCountries.size === 2) {
-            logToConsole('🔒 Two countries selected. Others disabled (Single Neuron mode)', 'warning');
+        if (selectedCountries.size >= 6) {
+            // All 6 countries selected
+            logToConsole('✅ All 6 countries selected!', 'info');
         }
     }
 }
@@ -329,6 +359,124 @@ function drawColoredRegions() {
     ctx.restore();
 }
 
+function drawMultiClassRegions() {
+    if (!wasmReady || currentMode !== 1) return;
+    
+    ctx.save();
+    
+    // Draw a grid and color each point based on prediction
+    const gridSize = 20; // Sample every 20 pixels
+    
+    for (let x = 0; x < canvas.width; x += gridSize) {
+        for (let y = 0; y < canvas.height; y += gridSize) {
+            try {
+                // Get probabilities for this point
+                const probs = goGetLayerProbabilities(x, y);
+                
+                // Find class with highest probability
+                let maxProb = probs[0];
+                let maxIdx = 0;
+                for (let i = 1; i < probs.length; i++) {
+                    if (probs[i] > maxProb) {
+                        maxProb = probs[i];
+                        maxIdx = i;
+                    }
+                }
+                
+                // Get country for this class
+                const country = activeCountriesArray[maxIdx];
+                if (country && countries[country]) {
+                    // Draw colored square
+                    ctx.fillStyle = countries[country].color;
+                    ctx.globalAlpha = 0.5 * maxProb; // Opacity based on confidence
+                    ctx.fillRect(x, y, gridSize, gridSize);
+                }
+            } catch (err) {
+                // Skip if error
+                continue;
+            }
+        }
+    }
+    
+    ctx.restore();
+}
+
+function drawMultiClassBoundaries() {
+    if (!wasmReady || currentMode !== 1 || !neuronTrained) return;
+    
+    ctx.save();
+    
+    // Sample the map at a fine grid to find boundaries
+    const gridSize = 5; // Fine grid for boundary detection
+    const boundaryPoints = [];
+    
+    // Find boundary points (where predicted class changes)
+    for (let x = 0; x < canvas.width - gridSize; x += gridSize) {
+        for (let y = 0; y < canvas.height - gridSize; y += gridSize) {
+            try {
+                // Get predicted class for current point
+                const probs1 = goGetLayerProbabilities(x, y);
+                let class1 = 0;
+                let maxProb1 = probs1[0];
+                for (let i = 1; i < probs1.length; i++) {
+                    if (probs1[i] > maxProb1) {
+                        maxProb1 = probs1[i];
+                        class1 = i;
+                    }
+                }
+                
+                // Check right neighbor
+                const probs2 = goGetLayerProbabilities(x + gridSize, y);
+                let class2 = 0;
+                let maxProb2 = probs2[0];
+                for (let i = 1; i < probs2.length; i++) {
+                    if (probs2[i] > maxProb2) {
+                        maxProb2 = probs2[i];
+                        class2 = i;
+                    }
+                }
+                
+                // If classes differ, this is a boundary point
+                if (class1 !== class2) {
+                    boundaryPoints.push({ x: x + gridSize / 2, y: y, dir: 'h' });
+                }
+                
+                // Check bottom neighbor
+                const probs3 = goGetLayerProbabilities(x, y + gridSize);
+                let class3 = 0;
+                let maxProb3 = probs3[0];
+                for (let i = 1; i < probs3.length; i++) {
+                    if (probs3[i] > maxProb3) {
+                        maxProb3 = probs3[i];
+                        class3 = i;
+                    }
+                }
+                
+                if (class1 !== class3) {
+                    boundaryPoints.push({ x: x, y: y + gridSize / 2, dir: 'v' });
+                }
+                
+            } catch (err) {
+                continue;
+            }
+        }
+    }
+    
+    // Draw boundary points as a continuous line
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+    ctx.shadowBlur = 5;
+    
+    // Draw all boundary points
+    for (const point of boundaryPoints) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(point.x - 1, point.y - 1, 2, 2);
+    }
+    
+    ctx.restore();
+}
+
 function drawDecisionBoundary() {
     if (!decisionBoundary) return;
     
@@ -376,14 +524,26 @@ function redrawCanvas() {
         ctx.drawImage(worldMapImg, 0, 0, canvas.width, canvas.height);
     }
     
-    // Draw colored regions if trained
-    if (neuronTrained && colorRegionsCheck.checked && decisionBoundary) {
-        drawColoredRegions();
+    // Draw colored regions based on mode
+    if (neuronTrained && colorRegionsCheck.checked) {
+        if (currentMode === 0 && decisionBoundary) {
+            // Single Neuron: binary regions
+            drawColoredRegions();
+        } else if (currentMode === 1) {
+            // Single Layer: multi-class regions
+            drawMultiClassRegions();
+        }
     }
     
-    // Draw decision boundary if trained
-    if (neuronTrained && showBoundaryCheck.checked && decisionBoundary) {
-        drawDecisionBoundary();
+    // Draw decision boundary (only for single neuron)
+    if (neuronTrained && showBoundaryCheck.checked) {
+        if (currentMode === 0 && decisionBoundary) {
+            // Single Neuron: binary boundary line
+            drawDecisionBoundary();
+        } else if (currentMode === 1) {
+            // Single Layer: multi-class boundaries
+            drawMultiClassBoundaries();
+        }
     }
     
     // Draw all soldiers
@@ -470,6 +630,43 @@ canvas.addEventListener('click', (e) => {
     redrawCanvas();
 });
 
+//Add hover info to show predictions. 
+
+// canvas.addEventListener('mousemove', (e) => {
+//     if (!neuronTrained || !wasmReady) return;
+    
+//     const rect = canvas.getBoundingClientRect();
+//     const x = e.clientX - rect.left;
+//     const y = e.clientY - rect.top;
+    
+//     // Throttle - only update every 100ms
+//     if (!canvas.lastHoverUpdate || Date.now() - canvas.lastHoverUpdate > 100) {
+//         canvas.lastHoverUpdate = Date.now();
+        
+//         try {
+//             if (currentMode === 1) {
+//                 // Show probabilities on hover
+//                 const probs = goGetLayerProbabilities(x, y);
+//                 let maxProb = 0;
+//                 let maxIdx = 0;
+                
+//                 for (let i = 0; i < probs.length; i++) {
+//                     if (probs[i] > maxProb) {
+//                         maxProb = probs[i];
+//                         maxIdx = i;
+//                     }
+//                 }
+                
+//                 const country = activeCountriesArray[maxIdx];
+//                 canvas.title = `${countries[country].flag} ${countries[country].name}: ${(maxProb * 100).toFixed(1)}%`;
+//             }
+//         } catch (err) {
+//             // Ignore hover errors
+//         }
+//     }
+// });
+
+
 // Clear button
 clearBtn.addEventListener('click', () => {
     if (!wasmReady) return;
@@ -501,56 +698,114 @@ colorRegionsCheck.addEventListener('change', () => redrawCanvas());
 trainBtn.addEventListener('click', async () => {
     if (!wasmReady) return;
     
-    if (selectedCountries.size !== 2) {
-        logToConsole('⚠️ Need exactly 2 countries for binary classification!', 'warning');
-        return;
-    }
-    
-    // Disable button
-    trainBtn.disabled = true;
-    trainBtn.textContent = '⏳ Training...';
-    statusValue.textContent = 'Training...';
-    trainingStats.style.display = 'grid';
-    
-    logToConsole('🎓 Starting training...', 'info');
-    
-    try {
-        // Prepare data
-        const countriesArray = Array.from(selectedCountries);
-        const dataCount = goPrepareTrainingData(countriesArray[0], countriesArray[1]);
+    if (currentMode === 0) {
+        // ============================================
+        // PHASE 1: Single Neuron (Binary)
+        // ============================================
         
-        if (dataCount === 0) {
-            throw new Error('No training data prepared');
+        if (selectedCountries.size !== 2) {
+            logToConsole('⚠️ Need exactly 2 countries for binary classification!', 'warning');
+            return;
         }
         
-        // Train
-        const epochs = parseInt(epochsSlider.value);
-        const learningRate = parseFloat(learningRateSlider.value);
+        trainBtn.disabled = true;
+        trainBtn.textContent = '⏳ Training...';
+        statusValue.textContent = 'Training...';
+        trainingStats.style.display = 'grid';
         
-        const accuracyHistory = goTrainNeuron(epochs, learningRate);
-        const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+        logToConsole('🎓 Starting binary training...', 'info');
         
-        // Get decision boundary
-        decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
+        try {
+            const countriesArray = Array.from(selectedCountries);
+            const dataCount = goPrepareTrainingData(countriesArray[0], countriesArray[1]);
+            
+            if (dataCount === 0) {
+                throw new Error('No training data prepared');
+            }
+            
+            const epochs = parseInt(epochsSlider.value);
+            const learningRate = parseFloat(learningRateSlider.value);
+            
+            const accuracyHistory = goTrainNeuron(epochs, learningRate);
+            const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+            
+            decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
+            
+            neuronTrained = true;
+            accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+            statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
+            statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+            
+            logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+            
+            redrawCanvas();
+            
+        } catch (err) {
+            logToConsole(`❌ Training error: ${err.message}`, 'error');
+            statusValue.textContent = '❌ Failed';
+        }
         
-        // Update UI
-        neuronTrained = true;
-        accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
-        statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
-        statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+        trainBtn.disabled = false;
+        trainBtn.textContent = '🎓 Train Neural Network';
         
-        logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+    } else if (currentMode === 1) {
+        // ============================================
+        // PHASE 2: Single Layer (Multi-Class)
+        // ============================================
         
-        // Redraw with boundary
-        redrawCanvas();
+        if (selectedCountries.size < 2) {
+            logToConsole('⚠️ Need at least 2 countries for multi-class!', 'warning');
+            return;
+        }
         
-    } catch (err) {
-        logToConsole(`❌ Training error: ${err.message}`, 'error');
-        statusValue.textContent = '❌ Failed';
+        trainBtn.disabled = true;
+        trainBtn.textContent = '⏳ Training...';
+        statusValue.textContent = 'Training...';
+        trainingStats.style.display = 'grid';
+        
+        logToConsole(`🎓 Starting multi-class training (${selectedCountries.size} classes)...`, 'info');
+        
+        try {
+            // Convert Set to Array and store globally
+            activeCountriesArray = Array.from(selectedCountries);
+            
+            // Initialize layer with correct number of classes
+            goInitLayer(activeCountriesArray.length);
+            
+            // Prepare multi-class data
+            const dataCount = goPrepareTrainingDataMultiClass(activeCountriesArray);
+            
+            if (dataCount === 0) {
+                throw new Error('No training data prepared');
+            }
+            
+            const epochs = parseInt(epochsSlider.value);
+            const learningRate = parseFloat(learningRateSlider.value);
+            
+            // Train layer
+            const accuracyHistory = goTrainLayer(epochs, learningRate);
+            const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+            
+            neuronTrained = true;
+            accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+            statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
+            statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+            
+            logToConsole(`✅ Multi-class training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+            logToConsole(`📊 Trained on: ${activeCountriesArray.join(', ')}`, 'info');
+            
+            // Redraw with multi-class visualization
+            redrawCanvas();
+            
+        } catch (err) {
+            logToConsole(`❌ Training error: ${err.message}`, 'error');
+            statusValue.textContent = '❌ Failed';
+            console.error(err);
+        }
+        
+        trainBtn.disabled = false;
+        trainBtn.textContent = '🎓 Train Neural Network';
     }
-    
-    trainBtn.disabled = false;
-    trainBtn.textContent = '🎓 Train Neural Network';
 });
 
 // Window resize
