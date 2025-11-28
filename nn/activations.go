@@ -111,7 +111,7 @@ func Softmax(inputs []float64) []float64 {
 //			return "Unknown"
 //		}
 //	}
-func getActivationFunction(activationType ActivationType) ActivationFunction {
+func GetActivationFunction(activationType ActivationType) ActivationFunction {
 	switch activationType {
 	case ReLUActivation:
 		return ReLU
@@ -126,7 +126,7 @@ func getActivationFunction(activationType ActivationType) ActivationFunction {
 	}
 }
 
-func getActivationName(activationType ActivationType) string {
+func GetActivationName(activationType ActivationType) string {
 	switch activationType {
 	case ReLUActivation:
 		return "ReLU"

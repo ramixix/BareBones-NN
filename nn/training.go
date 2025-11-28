@@ -5,7 +5,7 @@ import (
 	"math/rand"
 )
 
-func TrainBatch(model Trainable, dataset []TrainingData, config TrainingConfig) []float64 {
+func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) []float64 {
 	// Store accuracy after each epoch (for plotting learning curve)
 	accuracyHistory := make([]float64, config.EpochNum)
 

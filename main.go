@@ -8,13 +8,14 @@ import (
 
 // will set in getCanvasDimensions function by getting  the width and height from browser
 var (
-	currentNeuron *nn.Neuron
-	currentLayer  *nn.Layer
-	soldiers      []nn.Soldier
-	dataset       []nn.TrainingData
-	currentMode   nn.NetworkMode = nn.ModeSingleNeuron
-	canvasWidth   float64        = 1
-	canvasHeight  float64        = 1
+	currentNeuron  *nn.Neuron
+	currentLayer   *nn.Layer
+	currentNetwork *nn.Network
+	soldiers       []nn.Soldier
+	dataset        []nn.TrainingData
+	currentMode    nn.NetworkMode = nn.ModeSingleNeuron
+	canvasWidth    float64        = 1
+	canvasHeight   float64        = 1
 )
 
 func setMode(this js.Value, args []js.Value) interface{} {
@@ -28,6 +29,7 @@ func setMode(this js.Value, args []js.Value) interface{} {
 	dataset = []nn.TrainingData{}
 	currentNeuron = nil
 	currentLayer = nil
+	currentNetwork = nil
 
 	return nil
 }
@@ -55,6 +57,28 @@ func initLayer(this js.Value, args []js.Value) interface{} {
 	fmt.Printf("🧠 Initializing layer with %d neurons (multi-class)\n", numClasses)
 	currentLayer = nn.NewLayer(numClasses, 2)
 	currentLayer.PrintLayerInfo()
+	return nil
+}
+
+func initNetwork(this js.Value, args []js.Value) interface{} {
+	jsArchitecture := args[0]
+	activationType := args[1].Int()
+
+	architectureLength := jsArchitecture.Length()
+	architecture := make([]int, architectureLength)
+	for i := 0; i < architectureLength; i++ {
+		architecture[i] = jsArchitecture.Index(i).Int()
+	}
+
+	fmt.Printf("🧠 Initializing Deep Network:\n")
+	fmt.Printf("   Architecture: %v\n", architecture)
+	fmt.Printf("   Hidden Activation: %s\n", nn.GetActivationName(nn.ActivationType(activationType)))
+
+	currentNetwork = nn.NewNetwork(architecture, nn.ActivationType(activationType))
+	if currentNetwork != nil {
+		currentNetwork.PrintNetworkInfo()
+	}
+
 	return nil
 }
 
@@ -177,7 +201,7 @@ func trainNeuron(this js.Value, args []js.Value) interface{} {
 	fmt.Printf("   Learning rate: %.3f\n", learningRate)
 	fmt.Printf("   Training examples: %d\n", len(dataset))
 
-	accuracyHistory := nn.TrainBatch(currentNeuron, dataset, config)
+	accuracyHistory := nn.TrainModel(currentNeuron, dataset, config)
 
 	fmt.Printf("✅ Training complete!\n")
 	fmt.Printf("   New weights: [%.4f, %.4f]\n", currentNeuron.Weights[0], currentNeuron.Weights[1])
@@ -297,7 +321,7 @@ func trainLayer(this js.Value, args []js.Value) interface{} {
 
 	config := nn.TrainingConfig{EpochNum: epochs, LearningRate: learningRate}
 
-	accuracyHistory := nn.TrainBatch(currentLayer, dataset, config)
+	accuracyHistory := nn.TrainModel(currentLayer, dataset, config)
 
 	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
 	for i, acc := range accuracyHistory {
@@ -331,11 +355,115 @@ func getLayerProbabilities(this js.Value, args []js.Value) interface{} {
 	return jsArray
 }
 
+// ======================================================================================
+//
+//	Train Network + (Test Prediction Function + Get Network probablities) Test
+//
+// ======================================================================================
+
+// trainNetwork trains the deep network (Phase 3)
+func trainNetwork(this js.Value, args []js.Value) interface{} {
+	if currentNetwork == nil {
+		fmt.Println("❌ No network initialized!")
+		return nil
+	}
+
+	if len(dataset) == 0 {
+		fmt.Println("❌ No training data! Call prepareTrainingDataMultiClass first.")
+		return nil
+	}
+
+	epochs := args[0].Int()
+	learningRate := args[1].Float()
+
+	config := nn.TrainingConfig{
+		EpochNum:     epochs,
+		LearningRate: learningRate,
+	}
+
+	fmt.Printf("🎓 Training Deep Network:\n")
+	fmt.Printf("   Architecture: %v\n", currentNetwork.Architecture)
+	fmt.Printf("   Epochs: %d\n", epochs)
+	fmt.Printf("   Learning Rate: %.4f\n", learningRate)
+
+	// Train using generic training function
+	accuracyHistory := nn.TrainModel(currentNetwork, dataset, config)
+
+	// Convert to JS array
+	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
+	for i, acc := range accuracyHistory {
+		jsArray.SetIndex(i, acc*100) // Convert to percentage
+	}
+
+	return jsArray
+}
+
+// testPredictionNetwork tests network prediction at a point (Phase 3)
+func testPredictionNetwork(this js.Value, args []js.Value) interface{} {
+	if currentNetwork == nil {
+		fmt.Println("❌ No network initialized!")
+		return nil
+	}
+
+	x := args[0].Float()
+	y := args[1].Float()
+
+	// Normalize
+	normalizedX := x / canvasWidth
+	normalizedY := y / canvasHeight
+	inputs := []float64{normalizedX, normalizedY}
+
+	// Predict
+	probabilities := currentNetwork.Forward(inputs)
+	predictedClass := currentNetwork.GetPredictedClass(inputs)
+
+	fmt.Printf("📍 Deep Network prediction for (%.0f, %.0f):\n", x, y)
+	fmt.Printf("   Normalized: (%.4f, %.4f)\n", normalizedX, normalizedY)
+	fmt.Printf("   Probabilities:\n")
+
+	for i, prob := range probabilities {
+		country := nn.GetCountryByIndex(i)
+		if country != "" {
+			fmt.Printf("      %s: %.4f (%.1f%%)\n", country, prob, prob*100)
+		}
+	}
+
+	predictedCountry := nn.GetCountryByIndex(predictedClass)
+	fmt.Printf("   Predicted: %s (class %d)\n", predictedCountry, predictedClass)
+
+	return predictedClass
+}
+
+// getNetworkProbabilities returns probabilities for a given point (Phase 3)
+func getNetworkProbabilities(this js.Value, args []js.Value) interface{} {
+	if currentNetwork == nil {
+		return nil
+	}
+
+	x := args[0].Float()
+	y := args[1].Float()
+
+	// Normalize
+	normalizedX := x / canvasWidth
+	normalizedY := y / canvasHeight
+	inputs := []float64{normalizedX, normalizedY}
+
+	// Get probabilities
+	probabilities := currentNetwork.Forward(inputs)
+
+	// Convert to JS array
+	jsArray := js.Global().Get("Array").New(len(probabilities))
+	for i, prob := range probabilities {
+		jsArray.SetIndex(i, prob)
+	}
+
+	return jsArray
+}
+
 func main() {
 	done := make(chan struct{})
 
 	fmt.Println("🚀 Neural Battlefield Go Backend Starting...")
-	fmt.Println("📦 Organized Architecture - Phase 1: Single Neuron")
 
 	// Mode management
 	js.Global().Set("goSetMode", js.FuncOf(setMode))
@@ -347,9 +475,10 @@ func main() {
 
 	// Layer initialization
 	js.Global().Set("goInitLayer", js.FuncOf(initLayer))
-	js.Global().Set("goPrepareTrainingDataMultiClass", js.FuncOf(prepareTrainingDataMultiClass))
-	js.Global().Set("goTrainLayer", js.FuncOf(trainLayer))
 	js.Global().Set("goGetLayerProbabilities", js.FuncOf(getLayerProbabilities))
+
+	// Network initialization
+	js.Global().Set("goInitNetwork", js.FuncOf(initNetwork))
 
 	// Soldier management
 	js.Global().Set("goAddSoldier", js.FuncOf(addSoldier))
@@ -360,23 +489,34 @@ func main() {
 	// Canvas
 	js.Global().Set("goSetCanvasDimensions", js.FuncOf(setCanvasDimensions))
 
-	// Training (Phase 1)
+	// Training (Singole-Layer Single-Nueron)
 	js.Global().Set("goPrepareTrainingData", js.FuncOf(prepareTrainingData))
 	js.Global().Set("goTrainNeuron", js.FuncOf(trainNeuron))
+
+	// Traningin (Single-Layer Multi-Neuron)
+	js.Global().Set("goPrepareTrainingDataMultiClass", js.FuncOf(prepareTrainingDataMultiClass))
+	js.Global().Set("goTrainLayer", js.FuncOf(trainLayer))
+
+	// Traningin (Multi-Layer Multi-Neuron)
+	js.Global().Set("goTrainNetwork", js.FuncOf(trainNetwork))
 
 	// Prediction & Visualization
 	js.Global().Set("goTestPrediction", js.FuncOf(testPrediction))
 	js.Global().Set("goGetDecisionBoundary", js.FuncOf(getDecisionBoundary))
 	js.Global().Set("goGetNeuronWeights", js.FuncOf(getNeuronWeights))
 
+	// Prediction & Visualization (Phase 3) ← ADD THIS SECTION
+	js.Global().Set("goTestPredictionNetwork", js.FuncOf(testPredictionNetwork))
+	js.Global().Set("goGetNetworkProbabilities", js.FuncOf(getNetworkProbabilities))
+
 	fmt.Println("\n✅ All functions registered!")
-	fmt.Println("\n📍 Available Functions:")
-	fmt.Println("   Mode: goSetMode(mode), goGetMaxClasses()")
-	fmt.Println("   Init: goInitNeuron(useStep), goSetActivation(useStep)")
-	fmt.Println("   Soldiers: goAddSoldier(x,y,country), goClearSoldiers()")
-	fmt.Println("   Training: goPrepareTrainingData(class0,class1), goTrainNeuron(epochs,lr)")
-	fmt.Println("   Visualization: goGetDecisionBoundary(w,h), goGetNeuronWeights()")
-	fmt.Println("\n🎮 Ready for Phase 1: Single Neuron Binary Classification!\n")
+	fmt.Println("\n📍 Phase 1 (Single Neuron - Binary):")
+	fmt.Println("   goInitNeuron(useStep), goTrainNeuron(epochs, lr)")
+	fmt.Println("\n📍 Phase 2 (Single Layer - Multi-Class):")
+	fmt.Println("   goInitLayer(numClasses), goTrainLayer(epochs, lr)")
+	fmt.Println("\n📍 Phase 3 (Deep Network - Non-Linear):")
+	fmt.Println("   goInitNetwork(architecture, activation), goTrainNetwork(epochs, lr)")
+	fmt.Println("\n🎮 Ready for all 3 phases!\n")
 
 	<-done
 }

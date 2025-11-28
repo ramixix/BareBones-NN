@@ -48,14 +48,14 @@ func NewNetwork(architecture []int, hiddneAcitivationFunc ActivationType) *Netwo
 		var activation ActivationFunction
 		var activationName string
 
-		if isOutputLayer == true {
+		if isOutputLayer {
 			// Output layer always uses Softmax (for multi-class). Apply Softmax separately
 			activation = nil
 			activationName = "Softmax"
 			fmt.Printf("   Layer %d: %d → %d neurons (Output, Softmax)\n", i, inputSize, outputSize)
 		} else {
-			activation = getActivationFunction(hiddneAcitivationFunc)
-			activationName = getActivationName(hiddneAcitivationFunc)
+			activation = GetActivationFunction(hiddneAcitivationFunc)
+			activationName = GetActivationName(hiddneAcitivationFunc)
 			fmt.Printf("   Layer %d: %d → %d neurons (Hidden, %s)\n", i, inputSize, outputSize, activationName)
 		}
 
@@ -260,4 +260,8 @@ func (n *Network) PrintNetworkInfo() {
 	}
 	fmt.Printf("\nTotal Parameters: %d\n", totalParams)
 	fmt.Printf("===========================\n\n")
+}
+
+func (n *Network) GetProbabilities(inputs []float64) []float64 {
+	return n.Forward(inputs)
 }
