@@ -2,15 +2,10 @@ package nn
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"time"
 )
-
-// Neuron - single perceptron for binary classification
-type Neuron struct {
-	Weights []float64
-	Bias    float64
-}
 
 // Ensure Neuron implements Trainable. it performs a compile-time check to ensure that the Neuron struct implements the Trainable interface.
 var _ Trainable = (*Neuron)(nil)
@@ -18,12 +13,19 @@ var _ Trainable = (*Neuron)(nil)
 func NewNeuron(inputSize int) *Neuron {
 	rand.Seed(time.Now().UnixNano())
 
+	// He initialization: scale = sqrt(2 / inputSize)
+	// This helps prevent vanishing/exploding gradients with ReLU
+	// 	With deep networks and ReLU:
+	// - Random [-1, 1]: Gradients explode or vanish
+	// - `He` initialization: Keeps gradients stable
+	scale := math.Sqrt(2.0 / float64(inputSize))
+
 	weights := make([]float64, inputSize)
 	for i := range inputSize {
 		// rand.Float64() returns [0, 1)
 		// Multiply by 2 to get [0, 2)
 		// Subtract 1 to get [-1, 1)
-		weights[i] = rand.Float64()*2 - 1
+		weights[i] = (rand.Float64()*2 - 1) * scale
 	}
 
 	bias := rand.Float64()*2 - 1

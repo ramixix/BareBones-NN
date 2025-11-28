@@ -5,6 +5,21 @@ import (
 	"math"
 )
 
+// Activation function & Activation Derivative function type
+type ActivationFunction func(float64) float64
+
+// type ActivationDerivative func(float64) float64
+
+type ActivationType int
+
+const (
+	// None should be zero
+	NoActivation ActivationType = iota
+	ReLUActivation
+	SigmoidActivation
+	StepActivation
+)
+
 // StepFunction (Heaviside) - Classic Perceptron. Returns 1 if input >= 0, otherwise 0. Used for binary classification
 func StepFunction(net float64) float64 {
 	if net >= 0.0 {
@@ -31,12 +46,13 @@ func Sigmoid(net float64) float64 {
 // in reality the sigmoid derivative is : derivative := Sigmoid(z) * (1 - Sigmoid(z)). but this way we can sigmoid twice, instead we call it once and then call sigmoid derivative giving what sigmoid returned:
 // output := Sigmoid(z)
 // derivative := SigmoidDerivative(output)
-func SigmoidDerivative(sigmoidoutput float64) float64 {
-	return sigmoidoutput * (1.0 - sigmoidoutput)
+func SigmoidDerivative(net float64) float64 {
+	sig := Sigmoid(net)
+	return sig * (1.0 - sig)
 }
 
 // ReLU (Rectified Linear Unit) - Most common in deep learning. Returns input if positive, 0 otherwise. Formula: ReLU(z) = max(0, z)
-func Relu(net float64) float64 {
+func ReLU(net float64) float64 {
 	if net > 0 {
 		return net
 	}
@@ -79,4 +95,48 @@ func Softmax(inputs []float64) []float64 {
 	}
 	return outputs
 
+}
+
+//	func getActivationName(activation ActivationFunction) string {
+//		if activation == nil {
+//			return "None"
+//		}
+//		// Compare function pointers
+//		switch activation {
+//		case ReLU:
+//			return "ReLU"
+//		case Sigmoid:
+//			return "Sigmoid"
+//		default:
+//			return "Unknown"
+//		}
+//	}
+func getActivationFunction(activationType ActivationType) ActivationFunction {
+	switch activationType {
+	case ReLUActivation:
+		return ReLU
+	case SigmoidActivation:
+		return Sigmoid
+	case StepActivation:
+		return StepFunction
+	case NoActivation:
+		return nil
+	default:
+		return nil
+	}
+}
+
+func getActivationName(activationType ActivationType) string {
+	switch activationType {
+	case ReLUActivation:
+		return "ReLU"
+	case SigmoidActivation:
+		return "Sigmoid"
+	case StepActivation:
+		return "StepFunction (Heaviside)"
+	case NoActivation:
+		return "None"
+	default:
+		return "Unknown"
+	}
 }

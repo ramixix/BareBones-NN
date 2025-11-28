@@ -1,5 +1,11 @@
 package nn
 
+// Neuron - single perceptron for binary classification
+type Neuron struct {
+	Weights []float64
+	Bias    float64
+}
+
 type Soldier struct {
 	X       float64
 	Y       float64
