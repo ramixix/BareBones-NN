@@ -6,12 +6,21 @@ import (
 )
 
 func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) []float64 {
+	optimizer := config.Optimizer
+	optimizer.ResetOptimizer()
 	// Store accuracy after each epoch (for plotting learning curve)
 	accuracyHistory := make([]float64, config.EpochNum)
 
 	fmt.Printf("\n🎓 Starting Training:\n")
 	fmt.Printf("   Epochs: %d\n", config.EpochNum)
 	fmt.Printf("   Learning Rate: %.4f\n", config.LearningRate)
+
+	// Print optimizer info
+	optimizerName := "None"
+	if optimizer != nil {
+		optimizerName = optimizer.GetOptimizerName()
+	}
+	fmt.Printf("   Optimizer: %s\n", optimizerName)
 	fmt.Printf("   Training Examples: %d\n", len(dataset))
 
 	initialAcc := model.GetAccuracy(dataset)
@@ -23,7 +32,7 @@ func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) 
 
 		totalError := 0.0
 		for _, data := range dataset {
-			err := model.Train(data.Inputs, data.Targets, config.LearningRate)
+			err := model.Train(data.Inputs, data.Targets, config.LearningRate, optimizer)
 			totalError += err
 		}
 

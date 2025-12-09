@@ -63,7 +63,7 @@ func (l *Layer) Forward(inputs []float64) []float64 {
 //	outputs = [0.7, 0.1, 0.05, ...] (softmax probabilities)
 //	Error for neuron i: error_i = target_i - output_i
 //	Update: w_i = w_i + α · error_i · input
-func (l *Layer) Train(inputs []float64, targets []float64, learningRate float64) float64 {
+func (l *Layer) Train(inputs []float64, targets []float64, learningRate float64, optimizer Optimizer) float64 {
 	outputs := l.Forward(inputs)
 
 	totalError := 0.0
@@ -72,11 +72,27 @@ func (l *Layer) Train(inputs []float64, targets []float64, learningRate float64)
 		error := targets[i] - outputs[i]
 		totalError += math.Abs(error)
 
-		// Update weights: w_new = w_old + α · error · input
+		// Update weights with optimizer support
 		for j := range neuron.Weights {
-			neuron.Weights[j] += learningRate * error * inputs[j]
+			gradient := error * inputs[j]
+
+			if optimizer != nil {
+				// Use optimizer (negate gradient to match standard convention: weight -= lr * grad)
+				key := fmt.Sprintf("l0_n%d_w%d", i, j)
+				neuron.Weights[j] = optimizer.UpdateWeight(key, neuron.Weights[j], -gradient, learningRate)
+			} else {
+				neuron.Weights[j] += learningRate * gradient
+			}
 		}
-		neuron.Bias += learningRate * error
+
+		// Update bias with optimizer support
+		biasGradient := error
+		if optimizer != nil {
+			key := fmt.Sprintf("l0_n%d_bias", i)
+			neuron.Bias = optimizer.UpdateWeight(key, neuron.Bias, -biasGradient, learningRate)
+		} else {
+			neuron.Bias += learningRate * biasGradient
+		}
 	}
 
 	return totalError / float64(l.NumClasses)

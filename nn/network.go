@@ -114,7 +114,7 @@ func (fcl *FcLayer) Forward(inputs []float64) []float64 {
 }
 
 // Train performs one training step using backpropagation
-func (net *Network) Train(inputs []float64, targets []float64, learningRage float64) float64 {
+func (net *Network) Train(inputs []float64, targets []float64, learningRage float64, optimizer Optimizer) float64 {
 
 	// Foward pass
 	outputs := net.Forward(inputs)
@@ -157,7 +157,7 @@ func (net *Network) Train(inputs []float64, targets []float64, learningRage floa
 		layerErrors[l] = currentErrors
 	}
 
-	// UPDATE WEIGHTS (gradient descent)
+	// UPDATE WEIGHTS (with optimizer support)
 	for layerIndex := 0; layerIndex < len(net.Layers); layerIndex++ {
 		layer := net.Layers[layerIndex]
 		err := layerErrors[layerIndex]
@@ -173,12 +173,26 @@ func (net *Network) Train(inputs []float64, targets []float64, learningRage floa
 			eachNeuronInputLen := len(layerInputs)
 			for weightIndex := 0; weightIndex < eachNeuronInputLen; weightIndex++ {
 				gradient := err[neuronIndex] * layerInputs[weightIndex]
-				layer.Neurons[neuronIndex].Weights[weightIndex] -= learningRage * gradient
+
+				if optimizer != nil {
+					// Use optimizer
+					key := GetKey(layerIndex, neuronIndex, weightIndex, false)
+					layer.Neurons[neuronIndex].Weights[weightIndex] = optimizer.UpdateWeight(key, layer.Neurons[neuronIndex].Weights[weightIndex], gradient, learningRage)
+				} else {
+					// Standard gradient descent
+					layer.Neurons[neuronIndex].Weights[weightIndex] -= learningRage * gradient
+				}
 			}
-			layer.Neurons[neuronIndex].Bias -= learningRage * err[neuronIndex]
 
+			// Update bias
+			biasGradient := err[neuronIndex]
+			if optimizer != nil {
+				key := GetKey(layerIndex, neuronIndex, 0, true)
+				layer.Neurons[neuronIndex].Bias = optimizer.UpdateWeight(key, layer.Neurons[neuronIndex].Bias, biasGradient, learningRage)
+			} else {
+				layer.Neurons[neuronIndex].Bias -= learningRage * biasGradient
+			}
 		}
-
 	}
 	return totalErr / float64(len(outputs))
 }

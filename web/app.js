@@ -25,6 +25,20 @@ const colorRegionsCheck = document.getElementById('colorRegions');
 const trainingStats = document.getElementById('trainingStats');
 const accuracyValue = document.getElementById('accuracyValue');
 const statusValue = document.getElementById('statusValue');
+const optimizerSelect = document.getElementById('optimizerSelect');
+const trainingTimeValue = document.getElementById('trainingTimeValue');
+const optimizerUsedValue = document.getElementById('optimizerUsedValue');
+
+// Phase 3 (Multi-Layer Multi-Neuron)
+let networkArchitecture = [2, 8, 8, 6]; // Default: 2 inputs, 2 hidden (8 neurons each), output
+let numHiddenLayers = 2;
+const networkConfigPanel = document.getElementById('networkConfigPanel');
+const numLayersSlider = document.getElementById('numLayersSlider');
+const numLayersValue = document.getElementById('numLayersValue');
+const layersConfigDiv = document.getElementById('layersConfig');
+const architectureSummary = document.getElementById('architectureSummary');
+const paramCountEl = document.getElementById('paramCount');
+const hiddenActivationSelect = document.getElementById('hiddenActivation');
 
 // State
 let wasmReady = false;
@@ -158,6 +172,104 @@ function loadWorldMap() {
     }
 }
 
+// Function Related to Phase 3 (Multi-Layer Multi-Neuron)
+// Generate UI for configuring each layer
+function generateLayerConfigs() {
+    layersConfigDiv.innerHTML = '';
+    
+    // Input layer (fixed)
+    const inputDiv = document.createElement('div');
+    inputDiv.className = 'layer-config-item';
+    inputDiv.innerHTML = `
+        <label><span>Input Layer:</span> 2 neurons (x, y coordinates) - Fixed</label>
+    `;
+    layersConfigDiv.appendChild(inputDiv);
+    
+    // Hidden layers (configurable)
+    for (let i = 0; i < numHiddenLayers; i++) {
+        const layerDiv = document.createElement('div');
+        layerDiv.className = 'layer-config-item';
+        
+        const defaultNeurons = i < networkArchitecture.length - 2 ? 
+            networkArchitecture[i + 1] : 8;
+        
+        layerDiv.innerHTML = `
+            <label>
+                <span>Hidden Layer ${i + 1}:</span> 
+                <span id="layer${i}Value">${defaultNeurons}</span> neurons
+            </label>
+            <input type="range" id="layer${i}Slider" 
+                   min="2" max="16" value="${defaultNeurons}" step="1"
+                   class="layer-slider" data-layer="${i}">
+        `;
+        layersConfigDiv.appendChild(layerDiv);
+    }
+    
+    // Output layer (dynamic based on countries)
+    const outputDiv = document.createElement('div');
+    outputDiv.className = 'layer-config-item';
+    outputDiv.innerHTML = `
+        <label><span>Output Layer:</span> <span id="outputLayerSize">N</span> neurons (auto, based on countries)</label>
+    `;
+    layersConfigDiv.appendChild(outputDiv);
+    
+    // Add event listeners to sliders
+    document.querySelectorAll('.layer-slider').forEach(slider => {
+        slider.addEventListener('input', (e) => {
+            const layerIndex = parseInt(e.target.dataset.layer);
+            const neurons = parseInt(e.target.value);
+            document.getElementById(`layer${layerIndex}Value`).textContent = neurons;
+            updateArchitecture();
+        });
+    });
+    
+    updateArchitecture();
+}
+
+// Update network architecture based on current configuration
+function updateArchitecture() {
+    // Build architecture array
+    networkArchitecture = [2]; // Input layer (x, y)
+    
+    // Add hidden layers
+    for (let i = 0; i < numHiddenLayers; i++) {
+        const slider = document.getElementById(`layer${i}Slider`);
+        if (slider) {
+            networkArchitecture.push(parseInt(slider.value));
+        } else {
+            networkArchitecture.push(8); // Default
+        }
+    }
+    
+    // Output layer (will be set based on number of countries)
+    const numCountries = Math.max(selectedCountries.size, 2);
+    networkArchitecture.push(numCountries);
+    
+    // Update summary display
+    const layers = networkArchitecture.map((n, i) => {
+        if (i === 0) return `Input (${n})`;
+        if (i === networkArchitecture.length - 1) return `Output (${n})`;
+        return `Hidden${i} (${n})`;
+    });
+    
+    architectureSummary.textContent = layers.join(' → ');
+    
+    // Calculate and display total parameters
+    let totalParams = 0;
+    for (let i = 0; i < networkArchitecture.length - 1; i++) {
+        const weights = networkArchitecture[i] * networkArchitecture[i + 1];
+        const biases = networkArchitecture[i + 1];
+        totalParams += weights + biases;
+    }
+    paramCountEl.textContent = totalParams.toLocaleString();
+    
+    // Update output layer size display
+    const outputEl = document.getElementById('outputLayerSize');
+    if (outputEl) {
+        outputEl.textContent = numCountries;
+    }
+}
+
 // ============================================
 // MODE MANAGEMENT
 // ============================================
@@ -186,6 +298,15 @@ function onModeChange(newMode) {
     // Clear everything
     clearEverything();
     
+    // Show/hide panels based on mode
+    if (newMode === 2) {
+        // Deep Network mode
+        networkConfigPanel.style.display = 'block';
+        generateLayerConfigs(); // Generate UI for layers
+    } else {
+        networkConfigPanel.style.display = 'none';
+    }
+
     // Update Go backend
     if (wasmReady) {
         goSetMode(newMode);
@@ -199,7 +320,12 @@ function onModeChange(newMode) {
             logToConsole('🔧 Mode: Single Layer Multi-Neuron (Multi-Class)', 'info');
             instructionTextEl.textContent = 'Select 2-6 countries, place soldiers, then train!';
             // Layer will be initialized when training starts
+        } else if (newMode === 2) {
+            // Deep Network
+            logToConsole('🔧 Mode: Deep Network (Multi-Layer)', 'info');
+            instructionTextEl.textContent = 'Configure network, select countries, place soldiers, then train!';
         }
+        
     }
 }
 
@@ -306,6 +432,12 @@ function checkCountryLimit() {
             // All 6 countries selected
             logToConsole('✅ All 6 countries selected!', 'info');
         }
+    } else if (currentMode == 2){
+        updateArchitecture();
+        if (selectedCountries.size >= 2) {
+            // Enable training once we have at least 2 countries
+            trainBtn.disabled = false;
+        }
     }
 }
 
@@ -360,18 +492,23 @@ function drawColoredRegions() {
 }
 
 function drawMultiClassRegions() {
-    if (!wasmReady || currentMode !== 1) return;
+    if (!wasmReady || !neuronTrained) return;
+    if (currentMode !== 1 && currentMode !== 2) return;
     
     ctx.save();
-    
-    // Draw a grid and color each point based on prediction
-    const gridSize = 20; // Sample every 20 pixels
+    const gridSize = 20;
     
     for (let x = 0; x < canvas.width; x += gridSize) {
         for (let y = 0; y < canvas.height; y += gridSize) {
             try {
-                // Get probabilities for this point
-                const probs = goGetLayerProbabilities(x, y);
+                let probs;
+                
+                // Get probabilities based on current mode
+                if (currentMode === 1) {
+                    probs = goGetLayerProbabilities(x, y);
+                } else if (currentMode === 2) {
+                    probs = goGetNetworkProbabilities(x, y);
+                }
                 
                 // Find class with highest probability
                 let maxProb = probs[0];
@@ -383,77 +520,61 @@ function drawMultiClassRegions() {
                     }
                 }
                 
-                // Get country for this class
                 const country = activeCountriesArray[maxIdx];
                 if (country && countries[country]) {
-                    // Draw colored square
                     ctx.fillStyle = countries[country].color;
-                    ctx.globalAlpha = 0.5 * maxProb; // Opacity based on confidence
+                    ctx.globalAlpha = 0.15 * maxProb;
                     ctx.fillRect(x, y, gridSize, gridSize);
                 }
             } catch (err) {
-                // Skip if error
                 continue;
             }
         }
     }
-    
     ctx.restore();
 }
 
 function drawMultiClassBoundaries() {
-    if (!wasmReady || currentMode !== 1 || !neuronTrained) return;
+    if (!wasmReady || !neuronTrained) return;
+    if (currentMode !== 1 && currentMode !== 2) return;
     
     ctx.save();
     
-    // Sample the map at a fine grid to find boundaries
-    const gridSize = 5; // Fine grid for boundary detection
+    const gridSize = 5;
     const boundaryPoints = [];
     
-    // Find boundary points (where predicted class changes)
     for (let x = 0; x < canvas.width - gridSize; x += gridSize) {
         for (let y = 0; y < canvas.height - gridSize; y += gridSize) {
             try {
-                // Get predicted class for current point
-                const probs1 = goGetLayerProbabilities(x, y);
-                let class1 = 0;
-                let maxProb1 = probs1[0];
+                let probs1, probs2, probs3;
+                
+                // Get probabilities based on mode
+                if (currentMode === 1) {
+                    probs1 = goGetLayerProbabilities(x, y);
+                    probs2 = goGetLayerProbabilities(x + gridSize, y);
+                    probs3 = goGetLayerProbabilities(x, y + gridSize);
+                } else if (currentMode === 2) {
+                    probs1 = goGetNetworkProbabilities(x, y);
+                    probs2 = goGetNetworkProbabilities(x + gridSize, y);
+                    probs3 = goGetNetworkProbabilities(x, y + gridSize);
+                }
+                
+                // Find predicted classes
+                let class1 = 0, class2 = 0, class3 = 0;
+                let max1 = probs1[0], max2 = probs2[0], max3 = probs3[0];
+                
                 for (let i = 1; i < probs1.length; i++) {
-                    if (probs1[i] > maxProb1) {
-                        maxProb1 = probs1[i];
-                        class1 = i;
-                    }
+                    if (probs1[i] > max1) { max1 = probs1[i]; class1 = i; }
+                    if (probs2[i] > max2) { max2 = probs2[i]; class2 = i; }
+                    if (probs3[i] > max3) { max3 = probs3[i]; class3 = i; }
                 }
                 
-                // Check right neighbor
-                const probs2 = goGetLayerProbabilities(x + gridSize, y);
-                let class2 = 0;
-                let maxProb2 = probs2[0];
-                for (let i = 1; i < probs2.length; i++) {
-                    if (probs2[i] > maxProb2) {
-                        maxProb2 = probs2[i];
-                        class2 = i;
-                    }
-                }
-                
-                // If classes differ, this is a boundary point
+                // Mark boundary points
                 if (class1 !== class2) {
-                    boundaryPoints.push({ x: x + gridSize / 2, y: y, dir: 'h' });
+                    boundaryPoints.push({ x: x + gridSize / 2, y: y });
                 }
-                
-                // Check bottom neighbor
-                const probs3 = goGetLayerProbabilities(x, y + gridSize);
-                let class3 = 0;
-                let maxProb3 = probs3[0];
-                for (let i = 1; i < probs3.length; i++) {
-                    if (probs3[i] > maxProb3) {
-                        maxProb3 = probs3[i];
-                        class3 = i;
-                    }
-                }
-                
                 if (class1 !== class3) {
-                    boundaryPoints.push({ x: x, y: y + gridSize / 2, dir: 'v' });
+                    boundaryPoints.push({ x: x, y: y + gridSize / 2 });
                 }
                 
             } catch (err) {
@@ -462,13 +583,12 @@ function drawMultiClassBoundaries() {
         }
     }
     
-    // Draw boundary points as a continuous line
+    // Draw boundaries
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
     ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
     ctx.shadowBlur = 5;
     
-    // Draw all boundary points
     for (const point of boundaryPoints) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(point.x - 1, point.y - 1, 2, 2);
@@ -529,7 +649,7 @@ function redrawCanvas() {
         if (currentMode === 0 && decisionBoundary) {
             // Single Neuron: binary regions
             drawColoredRegions();
-        } else if (currentMode === 1) {
+        } else if (currentMode === 1 || currentMode === 2) {
             // Single Layer: multi-class regions
             drawMultiClassRegions();
         }
@@ -540,7 +660,7 @@ function redrawCanvas() {
         if (currentMode === 0 && decisionBoundary) {
             // Single Neuron: binary boundary line
             drawDecisionBoundary();
-        } else if (currentMode === 1) {
+        } else if (currentMode === 1 || currentMode === 2) {
             // Single Layer: multi-class boundaries
             drawMultiClassBoundaries();
         }
@@ -694,6 +814,21 @@ useStepFunctionCheck.addEventListener('change', (e) => {
 showBoundaryCheck.addEventListener('change', () => redrawCanvas());
 colorRegionsCheck.addEventListener('change', () => redrawCanvas());
 
+// Phase 3
+// Number of hidden layers slider
+numLayersSlider.addEventListener('input', (e) => {
+    numHiddenLayers = parseInt(e.target.value);
+    numLayersValue.textContent = numHiddenLayers;
+    generateLayerConfigs();
+    logToConsole(`🔧 Network depth changed to ${numHiddenLayers} hidden layers`, 'info');
+});
+
+// Hidden activation selection
+hiddenActivationSelect.addEventListener('change', (e) => {
+    const actName = e.target.options[e.target.selectedIndex].text;
+    logToConsole(`🔧 Hidden activation changed to ${actName}`, 'info');
+});
+
 // Train button
 trainBtn.addEventListener('click', async () => {
     if (!wasmReady) return;
@@ -725,18 +860,30 @@ trainBtn.addEventListener('click', async () => {
             
             const epochs = parseInt(epochsSlider.value);
             const learningRate = parseFloat(learningRateSlider.value);
+            const optimizerType = parseInt(optimizerSelect.value);
             
-            const accuracyHistory = goTrainNeuron(epochs, learningRate);
+            // Track training time
+            const startTime = performance.now();
+            const accuracyHistory = goTrainNeuron(epochs, learningRate, optimizerType);
+            const endTime = performance.now();
+            const trainingTime = endTime - startTime;
+            
             const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
             decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
             
             neuronTrained = true;
             accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+            trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+            
+            // Display optimizer used
+            const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
+            optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+            
             statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
             statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
             
-            logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+            logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
             
             redrawCanvas();
             
@@ -781,20 +928,105 @@ trainBtn.addEventListener('click', async () => {
             
             const epochs = parseInt(epochsSlider.value);
             const learningRate = parseFloat(learningRateSlider.value);
+            const optimizerType = parseInt(optimizerSelect.value);
             
+            // Track training time
+            const startTime = performance.now();
             // Train layer
-            const accuracyHistory = goTrainLayer(epochs, learningRate);
+            const accuracyHistory = goTrainLayer(epochs, learningRate, optimizerType);
+            const endTime = performance.now();
+            const trainingTime = endTime - startTime;
+            
             const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
             neuronTrained = true;
             accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+            trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+            
+            // Display optimizer used
+            const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
+            optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+            
             statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
             statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
             
-            logToConsole(`✅ Multi-class training complete! Accuracy: ${finalAccuracy.toFixed(1)}%`, 'new');
+            logToConsole(`✅ Multi-class training complete! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
             logToConsole(`📊 Trained on: ${activeCountriesArray.join(', ')}`, 'info');
             
             // Redraw with multi-class visualization
+            redrawCanvas();
+            
+        } catch (err) {
+            logToConsole(`❌ Training error: ${err.message}`, 'error');
+            statusValue.textContent = '❌ Failed';
+            console.error(err);
+        }
+        
+        trainBtn.disabled = false;
+        trainBtn.textContent = '🎓 Train Neural Network';
+    } else if (currentMode === 2) {
+        // ============================================
+        // PHASE 3: Deep Network
+        // ============================================
+        
+        if (selectedCountries.size < 2) {
+            logToConsole('⚠️ Need at least 2 countries!', 'warning');
+            return;
+        }
+        
+        trainBtn.disabled = true;
+        trainBtn.textContent = '⏳ Training Deep Network...';
+        statusValue.textContent = 'Training...';
+        trainingStats.style.display = 'grid';
+        
+        logToConsole(`🎓 Training Deep Network (${numHiddenLayers} hidden layers)...`, 'info');
+        
+        try {
+            // Update architecture with current country count
+            activeCountriesArray = Array.from(selectedCountries);
+            networkArchitecture[networkArchitecture.length - 1] = activeCountriesArray.length;
+            
+            logToConsole(`📐 Architecture: ${networkArchitecture.join(' → ')}`, 'info');
+            
+            // Initialize network
+            const activation = parseInt(hiddenActivationSelect.value);
+            goInitNetwork(networkArchitecture, activation);
+            
+            // Prepare multi-class data
+            const dataCount = goPrepareTrainingDataMultiClass(activeCountriesArray);
+            
+            if (dataCount === 0) {
+                throw new Error('No training data prepared');
+            }
+            
+            const epochs = parseInt(epochsSlider.value);
+            const learningRate = parseFloat(learningRateSlider.value);
+            const optimizerType = parseInt(optimizerSelect.value);
+            
+            // Track training time
+            const startTime = performance.now();
+            // Train network
+            const accuracyHistory = goTrainNetwork(epochs, learningRate, optimizerType);
+            const endTime = performance.now();
+            const trainingTime = endTime - startTime;
+            
+            const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+            
+            neuronTrained = true;
+            accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+            trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+            
+            // Display optimizer used
+            const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
+            optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+            
+            statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
+            statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+            
+            logToConsole(`✅ Deep Network trained! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
+            logToConsole(`🧠 Network can learn non-linear patterns!`, 'info');
+            
+            // Redraw with deep network visualization
             redrawCanvas();
             
         } catch (err) {

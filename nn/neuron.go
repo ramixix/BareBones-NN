@@ -67,15 +67,32 @@ func (n *Neuron) TestPrediction(x, y float64) {
 	fmt.Printf("Output : %.4f\n", output)
 }
 
-func (n *Neuron) Train(inputs []float64, target []float64, learningRate float64) float64 {
+func (n *Neuron) Train(inputs []float64, target []float64, learningRate float64, optimizer Optimizer) float64 {
 	prediction := n.Forward(inputs)
 	err := target[0] - prediction[0]
 	fmt.Printf("Inputs: %v, target: %f , prediction: %f , error: %f | weights : %v\n", inputs, target[0], prediction[0], err, n.Weights)
 	if err != 0.0 {
 		for i := range n.Weights {
-			n.Weights[i] += (learningRate * err * inputs[i])
+			gradient := err * inputs[i]
+
+			if optimizer != nil {
+				// Use optimizer (negate gradient to match standard convention: weight -= lr * grad)
+				key := fmt.Sprintf("n0_w%d", i)
+				n.Weights[i] = optimizer.UpdateWeight(key, n.Weights[i], -gradient, learningRate)
+			} else {
+				// Standard gradient descent
+				n.Weights[i] += learningRate * gradient
+			}
 		}
-		n.Bias += learningRate * err
+
+		// Update bias
+		biasGradient := err
+		if optimizer != nil {
+			key := "n0_bias"
+			n.Bias = optimizer.UpdateWeight(key, n.Bias, -biasGradient, learningRate)
+		} else {
+			n.Bias += learningRate * biasGradient
+		}
 	}
 
 	return err

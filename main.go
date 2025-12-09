@@ -14,8 +14,9 @@ var (
 	soldiers       []nn.Soldier
 	dataset        []nn.TrainingData
 	currentMode    nn.NetworkMode = nn.ModeSingleNeuron
-	canvasWidth    float64        = 1
-	canvasHeight   float64        = 1
+	optimizerType  nn.OptimizerType
+	canvasWidth    float64 = 1
+	canvasHeight   float64 = 1
 )
 
 func setMode(this js.Value, args []js.Value) interface{} {
@@ -30,6 +31,7 @@ func setMode(this js.Value, args []js.Value) interface{} {
 	currentNeuron = nil
 	currentLayer = nil
 	currentNetwork = nil
+	optimizerType = 0 // SGD, so no optimizer as default
 
 	return nil
 }
@@ -193,8 +195,16 @@ func trainNeuron(this js.Value, args []js.Value) interface{} {
 
 	epochNum := args[0].Int()
 	learningRate := args[1].Float()
+	if len(args) > 2 {
+		optimizerType = nn.OptimizerType(args[2].Int())
+	}
 
-	config := nn.TrainingConfig{EpochNum: epochNum, LearningRate: learningRate}
+	optimizer := nn.InitializeOptimizer(optimizerType)
+	config := nn.TrainingConfig{
+		EpochNum:     epochNum,
+		LearningRate: learningRate,
+		Optimizer:    optimizer,
+	}
 
 	fmt.Printf("🎓 Starting training...\n")
 	fmt.Printf("   Epochs: %d\n", epochNum)
@@ -318,8 +328,16 @@ func trainLayer(this js.Value, args []js.Value) interface{} {
 
 	epochs := args[0].Int()
 	learningRate := args[1].Float()
+	if len(args) > 2 {
+		optimizerType = nn.OptimizerType(args[2].Int())
+	}
 
-	config := nn.TrainingConfig{EpochNum: epochs, LearningRate: learningRate}
+	optimizer := nn.InitializeOptimizer(optimizerType)
+	config := nn.TrainingConfig{
+		EpochNum:     epochs,
+		LearningRate: learningRate,
+		Optimizer:    optimizer,
+	}
 
 	accuracyHistory := nn.TrainModel(currentLayer, dataset, config)
 
@@ -375,10 +393,15 @@ func trainNetwork(this js.Value, args []js.Value) interface{} {
 
 	epochs := args[0].Int()
 	learningRate := args[1].Float()
+	if len(args) > 2 {
+		optimizerType = nn.OptimizerType(args[2].Int())
+	}
 
+	optimizer := nn.InitializeOptimizer(optimizerType)
 	config := nn.TrainingConfig{
 		EpochNum:     epochs,
 		LearningRate: learningRate,
+		Optimizer:    optimizer,
 	}
 
 	fmt.Printf("🎓 Training Deep Network:\n")

@@ -395,6 +395,28 @@
             gap: 15px;
         }
 
+        .control-group select {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            font-size: 0.95em;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .control-group select option {
+            background: #1a1f3a;
+            color: white;
+        }
+
+        .control-group small {
+            color: #94a3b8;
+            font-size: 0.85em;
+            line-height: 1.4;
+        }
+
         .stat-item {
             display: flex;
             flex-direction: column;
@@ -543,6 +565,182 @@
             opacity: 1;
         }
         
+
+        /* ======================================================================== */
+        /*        Style Code Related to Phase 3, Network Configuration Panel        */
+        /* ======================================================================== */
+        /* Network Configuration Panel */
+        .network-config-panel {
+            background: rgba(30, 60, 114, 0.3);
+            padding: 20px;
+            margin-top: 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .network-config-panel .config-header h3 {
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            text-align: center;
+        }
+
+        .architecture-config {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .config-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .config-group label {
+            color: #94a3b8;
+            font-size: 0.95em;
+            font-weight: 600;
+        }
+
+        .config-group label span {
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .config-group small {
+            color: #64748b;
+            font-size: 0.85em;
+            font-style: italic;
+        }
+
+        .config-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .config-group input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #667eea;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.5);
+        }
+
+        .config-group select {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            font-size: 0.95em;
+            cursor: pointer;
+        }
+
+        .config-group select option {
+            background: #1a1f3a;
+            color: white;
+        }
+
+        .layers-config {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .layer-config-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .layer-config-item label {
+            color: #94a3b8;
+            font-size: 0.9em;
+        }
+
+        .layer-config-item label span {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        .architecture-summary {
+            padding: 15px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px;
+            border: 2px solid rgba(102, 126, 234, 0.3);
+        }
+
+        .architecture-summary h4 {
+            margin-bottom: 10px;
+            color: #667eea;
+            font-size: 1em;
+        }
+
+        #architectureSummary {
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            color: #ffffff;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .param-count {
+            margin-top: 10px;
+            color: #94a3b8;
+            font-size: 0.9em;
+        }
+
+        .param-count span {
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Network Visualization */
+        .network-diagram {
+            margin-top: 15px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 150px;
+        }
+
+        .network-layer {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+            margin: 0 10px;
+        }
+
+        .network-neuron {
+            width: 20px;
+            height: 20px;
+            background: #667eea;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        .layer-arrow {
+            color: #667eea;
+            font-size: 1.5em;
+            margin: 0 5px;
+        }
+
     </style>
 </head>
 <body>
@@ -563,7 +761,7 @@
                     <button class="mode-btn tooltip active" data-mode="0">
                         <div class="mode-icon">🔵</div>
                         <div class="mode-name">Single Neuron</div>
-                        <div class="mode-desc">Binary (2 classes)</div>
+                        <div class="mode-desc">Binary (2 classes, 1-Layer 1-Neuron)</div>
                         <span class="tooltiptext">
                             <strong>Single Neuron (Perceptron)</strong><br><br>
                             The simplest neural network - just ONE neuron!<br><br>
@@ -576,7 +774,7 @@
                     <button class="mode-btn tooltip" data-mode="1">
                         <div class="mode-icon">🔵🔵🔵</div>
                         <div class="mode-name">Single Layer</div>
-                        <div class="mode-desc">Phase 2 (Coming Soon)</div>
+                        <div class="mode-desc">Phase 2 (Single-Layer Multi-Neuron)</div>
                         <span class="tooltiptext">
                             <strong>Single Layer Multi-Neuron</strong><br><br>
                             Multiple neurons working in parallel!<br><br>
@@ -587,10 +785,10 @@
                         </span>
                     </button>
                     
-                    <button class="mode-btn tooltip" data-mode="2" disabled>
+                    <button class="mode-btn tooltip" data-mode="2">
                         <div class="mode-icon">🧠</div>
                         <div class="mode-name">Deep Network</div>
-                        <div class="mode-desc">Phase 3 (Coming Soon)</div>
+                        <div class="mode-desc">Phase 3 (Multi-Layer Multi-Neuron)</div>
                         <span class="tooltiptext">
                             <strong>Multi-Layer Network</strong><br><br>
                             Hidden layers for complex patterns!<br><br>
@@ -673,6 +871,21 @@
 
                     <div class="control-group">
                         <label>
+                            Optimizer:
+                        </label>
+                        <select id="optimizerSelect">
+                            <option value="0" selected>None (Gradient Descent)</option>
+                            <option value="1">Momentum</option>
+                            <option value="2">Adam</option>
+                        </select>
+                        <small style="color: #94a3b8; font-size: 0.85em; display: block; margin-top: 5px;">
+                            Momentum: faster convergence with momentum<br>
+                            Adam: adaptive learning rate (recommended)
+                        </small>
+                    </div>
+
+                    <div class="control-group">
+                        <label>
                             <input type="checkbox" id="useStepFunction" checked>
                             Use Step Function (Perceptron)
                         </label>
@@ -703,8 +916,60 @@
                         <span class="stat-value" id="accuracyValue">0%</span>
                     </div>
                     <div class="stat-item">
+                        <span class="stat-label">Training Time:</span>
+                        <span class="stat-value" id="trainingTimeValue">0ms</span>
+                    </div>
+                    <div class="stat-item">
                         <span class="stat-label">Status:</span>
                         <span class="stat-value" id="statusValue">Not trained</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Optimizer:</span>
+                        <span class="stat-value" id="optimizerUsedValue">None</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deep Network Configuration Panel (Phase 3) -->
+            <div class="network-config-panel" id="networkConfigPanel" style="display: none;">
+                <div class="config-header">
+                    <h3>🧠 Deep Network Architecture</h3>
+                </div>
+                
+                <div class="architecture-config">
+                    <!-- Number of Hidden Layers -->
+                    <div class="config-group">
+                        <label>
+                            Number of Hidden Layers: <span id="numLayersValue">2</span>
+                        </label>
+                        <input type="range" id="numLayersSlider" min="1" max="8" value="2" step="1">
+                        <small>Configure how deep your network is (1-8 layers)</small>
+                    </div>
+
+                    <!-- Dynamic layer configurations -->
+                    <div class="layers-config" id="layersConfig">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+
+                    <!-- Architecture Summary -->
+                    <div class="architecture-summary">
+                        <h4>Network Architecture:</h4>
+                        <div id="architectureSummary">
+                            Input (2) → Hidden1 (8) → Hidden2 (8) → Output (N)
+                        </div>
+                        <div class="param-count">
+                            Total Parameters: <span id="paramCount">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Activation Function Selection -->
+                    <div class="config-group">
+                        <label>Hidden Layer Activation:</label>
+                        <select id="hiddenActivation">
+                            <option value="1" selected>ReLU (Recommended)</option>
+                            <option value="2">Sigmoid</option>
+                        </select>
+                        <small>ReLU works best for deep networks</small>
                     </div>
                 </div>
             </div>
