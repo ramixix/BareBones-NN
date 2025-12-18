@@ -1,11 +1,5 @@
 package nn
 
-// Neuron - single perceptron for binary classification
-type Neuron struct {
-	Weights []float64
-	Bias    float64
-}
-
 type Soldier struct {
 	X       float64
 	Y       float64
@@ -36,6 +30,9 @@ type TrainingConfig struct {
 	LearningRate float64
 	Optimizer    Optimizer
 }
+
+// ==========================================================================
+// ==========================================================================
 
 type NetworkMode int
 
@@ -68,6 +65,31 @@ func (m NetworkMode) MaxClasses() int {
 		return 2
 	}
 }
+
+// ==========================================================================
+// ==========================================================================
+
+// TaskType represents the type of learning task
+type TaskType int
+
+const (
+	TaskClassification TaskType = iota // Predict categories
+	TaskRegression                     // Predict continuous values
+)
+
+func (t TaskType) String() string {
+	switch t {
+	case TaskClassification:
+		return "Classification"
+	case TaskRegression:
+		return "Regression"
+	default:
+		return "Unknown"
+	}
+}
+
+// ==========================================================================
+// ==========================================================================
 
 var ValidCountries = []string{
 	"usa",

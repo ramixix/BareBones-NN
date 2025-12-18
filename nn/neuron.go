@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// Neuron - single perceptron for binary classification
+type Neuron struct {
+	Weights []float64
+	Bias    float64
+}
+
 // Ensure Neuron implements Trainable. it performs a compile-time check to ensure that the Neuron struct implements the Trainable interface.
 var _ Trainable = (*Neuron)(nil)
 

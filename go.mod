@@ -1,3 +1,3 @@
-module neural-battelfield
+module barebones-nn
 
 go 1.24.2

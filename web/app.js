@@ -25,9 +25,17 @@ const colorRegionsCheck = document.getElementById('colorRegions');
 const trainingStats = document.getElementById('trainingStats');
 const accuracyValue = document.getElementById('accuracyValue');
 const statusValue = document.getElementById('statusValue');
+
+// Optimizer
 const optimizerSelect = document.getElementById('optimizerSelect');
 const trainingTimeValue = document.getElementById('trainingTimeValue');
 const optimizerUsedValue = document.getElementById('optimizerUsedValue');
+
+// Loss curve
+const lossCurvePanel = document.getElementById('lossCurvePanel');
+const lossChart = document.getElementById('lossChart');
+let lossChartInstance = null;
+
 
 // Phase 3 (Multi-Layer Multi-Neuron)
 let networkArchitecture = [2, 8, 8, 6]; // Default: 2 inputs, 2 hidden (8 neurons each), output
@@ -39,6 +47,7 @@ const layersConfigDiv = document.getElementById('layersConfig');
 const architectureSummary = document.getElementById('architectureSummary');
 const paramCountEl = document.getElementById('paramCount');
 const hiddenActivationSelect = document.getElementById('hiddenActivation');
+const taskTypeSelect = document.getElementById('taskType');
 
 // State
 let wasmReady = false;
@@ -50,6 +59,7 @@ let soldiers = [];
 let selectedCountries = new Set();
 let worldMapImg = null;
 let activeCountriesArray = [];
+let currentTask = 0; // 0 = Classification, 1 = Regression
 
 // Country configurations
 const countries = {
@@ -523,7 +533,7 @@ function drawMultiClassRegions() {
                 const country = activeCountriesArray[maxIdx];
                 if (country && countries[country]) {
                     ctx.fillStyle = countries[country].color;
-                    ctx.globalAlpha = 0.15 * maxProb;
+                    ctx.globalAlpha = 0.5 * maxProb;
                     ctx.fillRect(x, y, gridSize, gridSize);
                 }
             } catch (err) {
@@ -636,6 +646,129 @@ function drawDecisionBoundary() {
     ctx.restore();
 }
 
+
+// Chart drawing function
+function drawLossChart(accuracyHistory, lossHistory, optimizerName) {
+    // Show panel
+    lossCurvePanel.style.display = 'block';
+    
+    const ctx = lossChart.getContext('2d');
+    
+    // Clear previous chart if exists
+    if (lossChartInstance) {
+        lossChartInstance = null;
+    }
+    
+    // Clear canvas
+    ctx.clearRect(0, 0, lossChart.width, lossChart.height);
+    
+    // Set canvas size
+    lossChart.width = lossChart.offsetWidth;
+    lossChart.height = 300;
+    
+    const width = lossChart.width;
+    const height = lossChart.height;
+    const padding = 50;
+    const graphWidth = width - 2 * padding;
+    const graphHeight = height - 2 * padding;
+    
+    // Find min/max for scaling
+    const maxLoss = Math.max(...lossHistory);
+    const minLoss = Math.min(...lossHistory);
+    const maxAccuracy = Math.max(...accuracyHistory);
+    const minAccuracy = Math.min(...accuracyHistory);
+    
+    // Draw background
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(0, 0, width, height);
+    
+    // Draw grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1;
+    
+    for (let i = 0; i <= 5; i++) {
+        const y = padding + (graphHeight / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(width - padding, y);
+        ctx.stroke();
+    }
+    
+    // Draw axes
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, height - padding);
+    ctx.lineTo(width - padding, height - padding);
+    ctx.stroke();
+    
+    // Draw loss curve
+    ctx.strokeStyle = '#667eea';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    
+    lossHistory.forEach((loss, i) => {
+        const x = padding + (graphWidth * i) / (lossHistory.length - 1);
+        const normalizedLoss = (loss - minLoss) / (maxLoss - minLoss || 1);
+        const y = height - padding - normalizedLoss * graphHeight;
+        
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+    
+    // Draw accuracy curve
+    ctx.strokeStyle = '#4caf50';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    
+    accuracyHistory.forEach((acc, i) => {
+        const x = padding + (graphWidth * i) / (accuracyHistory.length - 1);
+        const normalizedAcc = (acc - minAccuracy) / (maxAccuracy - minAccuracy || 1);
+        const y = height - padding - normalizedAcc * graphHeight;
+        
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+    
+    // Draw labels
+    ctx.fillStyle = 'white';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'right';
+    
+    // Y-axis labels (Loss)
+    for (let i = 0; i <= 5; i++) {
+        const loss = minLoss + (maxLoss - minLoss) * (1 - i / 5);
+        const y = padding + (graphHeight / 5) * i;
+        ctx.fillText(loss.toFixed(3), padding - 10, y + 5);
+    }
+    
+    // X-axis label
+    ctx.textAlign = 'center';
+    ctx.fillText('Epochs', width / 2, height - 10);
+    
+    // Title
+    ctx.font = 'bold 16px Arial';
+    ctx.fillText(`Training Progress - ${optimizerName}`, width / 2, 25);
+    
+    // Final values
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#667eea';
+    ctx.fillText(`Final Loss: ${lossHistory[lossHistory.length - 1].toFixed(4)}`, padding + 10, 50);
+    ctx.fillStyle = '#4caf50';
+    ctx.fillText(`Final Accuracy: ${accuracyHistory[accuracyHistory.length - 1].toFixed(1)}%`, padding + 10, 70);
+}
+
+
 function redrawCanvas() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
@@ -699,6 +832,27 @@ function clearEverything() {
 // ============================================
 // EVENT HANDLERS
 // ============================================
+
+// Task change handler
+taskTypeSelect.addEventListener('change', (e) => {
+    currentTask = parseInt(e.target.value);
+    
+    if (wasmReady) {
+        goSetTask(currentTask);
+        logToConsole(`🎯 Task changed to: ${currentTask === 0 ? 'Classification' : 'Regression'}`, 'info');
+    }
+    
+    // Update UI based on task
+    if (currentTask === 1) {
+        // Regression mode
+        instructionTextEl.textContent = 'Place soldiers to create a pattern. Network will learn to predict Y from X!';
+    } else {
+        // Classification mode
+        if (currentMode === 2) {
+            instructionTextEl.textContent = 'Select 2+ countries, place soldiers, then train!';
+        }
+    }
+});
 
 // Mode buttons
 modeBtns.forEach(btn => {
@@ -864,10 +1018,19 @@ trainBtn.addEventListener('click', async () => {
             
             // Track training time
             const startTime = performance.now();
-            const accuracyHistory = goTrainNeuron(epochs, learningRate, optimizerType);
+            const trainingResult = goTrainNeuron(epochs, learningRate, optimizerType);
             const endTime = performance.now();
             const trainingTime = endTime - startTime;
             
+            // Extract accuracy and loss arrays
+            const accuracyHistory = [];
+            const lossHistory = [];
+
+            for (let i = 0; i < trainingResult.accuracy.length; i++) {
+                accuracyHistory.push(trainingResult.accuracy[i]);
+                lossHistory.push(trainingResult.loss[i]);
+            }
+
             const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
             decisionBoundary = goGetDecisionBoundary(canvas.width, canvas.height);
@@ -882,6 +1045,9 @@ trainBtn.addEventListener('click', async () => {
             
             statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
             statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+            
+            // Draw loss curve
+            drawLossChart(accuracyHistory, lossHistory, optimizerNames[optimizerType]);
             
             logToConsole(`✅ Training complete! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
             
@@ -933,10 +1099,19 @@ trainBtn.addEventListener('click', async () => {
             // Track training time
             const startTime = performance.now();
             // Train layer
-            const accuracyHistory = goTrainLayer(epochs, learningRate, optimizerType);
+            const trainingResult = goTrainLayer(epochs, learningRate, optimizerType);
             const endTime = performance.now();
             const trainingTime = endTime - startTime;
             
+            // Extract accuracy and loss
+            const accuracyHistory = [];
+            const lossHistory = [];
+            
+            for (let i = 0; i < trainingResult.accuracy.length; i++) {
+                accuracyHistory.push(trainingResult.accuracy[i]);
+                lossHistory.push(trainingResult.loss[i]);
+            }
+
             const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
             neuronTrained = true;
@@ -950,6 +1125,9 @@ trainBtn.addEventListener('click', async () => {
             statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
             statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
             
+             // Draw loss curve
+             drawLossChart(accuracyHistory, lossHistory, optimizerNames[optimizerType]);
+
             logToConsole(`✅ Multi-class training complete! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
             logToConsole(`📊 Trained on: ${activeCountriesArray.join(', ')}`, 'info');
             
@@ -1006,10 +1184,19 @@ trainBtn.addEventListener('click', async () => {
             // Track training time
             const startTime = performance.now();
             // Train network
-            const accuracyHistory = goTrainNetwork(epochs, learningRate, optimizerType);
+            const trainingResult = goTrainNetwork(epochs, learningRate, optimizerType);
             const endTime = performance.now();
             const trainingTime = endTime - startTime;
             
+            // Extract accuracy and loss
+            const accuracyHistory = [];
+            const lossHistory = [];
+            
+            for (let i = 0; i < trainingResult.accuracy.length; i++) {
+                accuracyHistory.push(trainingResult.accuracy[i]);
+                lossHistory.push(trainingResult.loss[i]);
+            }
+
             const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
             neuronTrained = true;
@@ -1023,6 +1210,9 @@ trainBtn.addEventListener('click', async () => {
             statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
             statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
             
+            // Draw loss curve
+            drawLossChart(accuracyHistory, lossHistory, optimizerNames[optimizerType]);
+
             logToConsole(`✅ Deep Network trained! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
             logToConsole(`🧠 Network can learn non-linear patterns!`, 'info');
             

@@ -373,6 +373,7 @@
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s;
+            margin-top: 15px;
         }
 
         .train-btn:hover:not(:disabled) {
@@ -740,6 +741,67 @@
             font-size: 1.5em;
             margin: 0 5px;
         }
+        
+        .control-group select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        .control-group select option {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .loss-curve-panel {
+    background: rgba(30, 60, 114, 0.3);
+    padding: 20px;
+    margin-top: 15px;
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+}
+
+.loss-curve-panel .panel-header h3 {
+    margin-bottom: 15px;
+    font-size: 1.2em;
+    text-align: center;
+}
+
+.chart-container {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+
+#lossChart {
+    width: 100% !important;
+    max-height: 300px;
+}
+
+.chart-legend {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    flex-wrap: wrap;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+}
 
     </style>
 </head>
@@ -906,6 +968,16 @@
                     </div>
                 </div>
 
+                <div class="control-group">
+                    <label>
+                        Task Type:
+                        <select id="taskType">
+                            <option value="0">Classification</option>
+                            <option value="1">Regression</option>
+                        </select>
+                    </label>
+                </div>
+
                 <button class="train-btn" id="trainBtn" disabled>
                     🎓 Train Neural Network
                 </button>
@@ -926,6 +998,27 @@
                     <div class="stat-item">
                         <span class="stat-label">Optimizer:</span>
                         <span class="stat-value" id="optimizerUsedValue">None</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="loss-curve-panel" id="lossCurvePanel" style="display: true;">
+                <div class="panel-header">
+                    <h3>📈 Training Metrics</h3>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="lossChart"></canvas>
+                </div>
+                
+                <div class="chart-legend">
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #667eea;"></span>
+                        <span>Loss (lower is better)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #4caf50;"></span>
+                        <span>Accuracy (higher is better)</span>
                     </div>
                 </div>
             </div>

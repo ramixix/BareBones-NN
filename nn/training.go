@@ -5,11 +5,22 @@ import (
 	"math/rand"
 )
 
-func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) []float64 {
+// TrainingResult contains both accuracy and loss history
+type TrainingResult struct {
+	AccuracyHistory []float64
+	LossHistory     []float64
+}
+
+func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) TrainingResult {
 	optimizer := config.Optimizer
-	optimizer.ResetOptimizer()
+	if optimizer != nil {
+		optimizer.ResetOptimizer()
+	}
+	fmt.Println("After")
+
 	// Store accuracy after each epoch (for plotting learning curve)
 	accuracyHistory := make([]float64, config.EpochNum)
+	lossHistory := make([]float64, config.EpochNum)
 
 	fmt.Printf("\n🎓 Starting Training:\n")
 	fmt.Printf("   Epochs: %d\n", config.EpochNum)
@@ -39,19 +50,23 @@ func TrainModel(model Trainable, dataset []TrainingData, config TrainingConfig) 
 		// Calculate accuracy for this epoch
 		// accuracy = correct / total
 		accuracyHistory[epoch] = model.GetAccuracy(dataset)
-		avgError := totalError / float64(len(dataset))
+		lossHistory[epoch] = totalError / float64(len(dataset))
 
 		if epoch%50 == 0 || epoch == config.EpochNum-1 {
 			fmt.Printf("   Epoch %d: Accuracy=%.1f%%, AvgError=%.4f\n",
-				epoch, accuracyHistory[epoch]*100, avgError)
+				epoch, accuracyHistory[epoch]*100, lossHistory[epoch])
 		}
 
 	}
 
 	finalAcc := accuracyHistory[config.EpochNum-1]
-	fmt.Printf("\n✅ Training Complete! Final Accuracy: %.1f%%\n\n", finalAcc*100)
+	finalLoss := lossHistory[config.EpochNum-1]
+	fmt.Printf("\n✅ Training Complete! Final Accuracy: %.1f%%, Final Loss: %.4f\n\n", finalAcc*100, finalLoss)
 
-	return accuracyHistory
+	return TrainingResult{
+		AccuracyHistory: accuracyHistory,
+		LossHistory:     lossHistory,
+	}
 }
 
 func PrepareDatasetBinary(soldiers []Soldier, class0Name, class1Name string, canvasWidth, canvasHeight float64) []TrainingData {
@@ -98,51 +113,77 @@ func PrepareDatasetBinary(soldiers []Soldier, class0Name, class1Name string, can
 	return dataset
 }
 
-// func PrepareDatasetMultiClass(soldiers []Soldier, canvasWidth, canvasHeight float64) []TrainingData {
-// 	dataset := []TrainingData{}
+// PrepareDatasetRegression converts soldiers to regression dataset. (predicting y-coordinate from x-coordinate)
+func PrepareDatasetRegression(soldiers []Soldier, canvasWidth, canvasHeight float64) []TrainingData {
+	dataset := []TrainingData{}
 
-// 	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
-// 	fmt.Printf("   Classes: %v\n", ValidCountries)
-// 	fmt.Printf("   Canvas: %.0fx%.0f\n\n", canvasWidth, canvasHeight)
+	fmt.Printf("📊 Preparing Regression Dataset:\n")
+	fmt.Printf("   Task: Predict Y from X coordinate\n")
+	fmt.Printf("   Canvas: %.0fx%.0f\n\n", canvasWidth, canvasHeight)
 
-// 	// Count soldiers per country
-// 	countMap := make(map[string]int)
+	for _, soldier := range soldiers {
+		// Normalize coordinates
+		normalizedX := soldier.X / canvasWidth
+		normalizedY := soldier.Y / canvasHeight
 
-// 	for _, soldier := range soldiers {
-// 		// Get country index
-// 		idx := GetCountryIndex(soldier.Country)
-// 		if idx == -1 {
-// 			// Invalid country, skip
-// 			continue
-// 		}
+		// For regression: Input = [x], Target = [y]
+		// (Predict y-coordinate from x-coordinate)
+		dataset = append(dataset, TrainingData{
+			Inputs:  []float64{normalizedX},
+			Targets: []float64{normalizedY},
+			Label:   soldier.Country,
+		})
+	}
 
-// 		// Create one-hot encoding
-// 		targets := make([]float64, len(ValidCountries))
-// 		targets[idx] = 1.0
+	fmt.Printf("✅ Prepared %d regression examples\n\n", len(dataset))
+	return dataset
+}
 
-// 		// Normalize coordinates
-// 		normalizedX := soldier.X / canvasWidth
-// 		normalizedY := soldier.Y / canvasHeight
+func PrepareDatasetMultiClass(soldiers []Soldier, activeCountries []string, canvasWidth, canvasHeight float64) []TrainingData {
+	dataset := []TrainingData{}
 
-// 		dataset = append(dataset, TrainingData{
-// 			Inputs:  []float64{normalizedX, normalizedY},
-// 			Targets: targets,
-// 			Label:   soldier.Country,
-// 		})
+	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
+	fmt.Printf("   Active countries: %v\n", activeCountries)
+	fmt.Printf("   Canvas: %.0fx%.0f\n\n", canvasWidth, canvasHeight)
 
-// 		countMap[soldier.Country]++
-// 	}
+	numCountries := len(activeCountries)
+	countryToIndex := make(map[string]int)
+	for index, country := range activeCountries {
+		countryToIndex[country] = index
+	}
 
-// 	fmt.Printf("✅ Dataset prepared:\n")
-// 	for _, country := range ValidCountries {
-// 		if count, exists := countMap[country]; exists {
-// 			fmt.Printf("   %s: %d soldiers\n", country, count)
-// 		}
-// 	}
-// 	fmt.Printf("   Total: %d examples\n\n", len(dataset))
+	countMap := make(map[string]int)
+	for _, soldier := range soldiers {
+		countryIndex, exists := countryToIndex[soldier.Country]
+		if !exists {
+			// Skip soldiers from non-active countries
+			continue
+		}
+		targets := make([]float64, numCountries)
+		targets[countryIndex] = 1.0
 
-// 	return dataset
-// }
+		normalized_x := soldier.X / canvasWidth
+		normalized_y := soldier.Y / canvasHeight
+		inputs := []float64{normalized_x, normalized_y}
+
+		dataset = append(dataset, TrainingData{
+			Inputs:  inputs,
+			Targets: targets,
+			Label:   soldier.Country,
+		})
+		countMap[soldier.Country] += 1
+
+	}
+	fmt.Printf("✅ Dataset prepared:\n")
+	for _, country := range activeCountries {
+		if count, exists := countMap[country]; exists {
+			fmt.Printf("   %s: %d soldiers\n", country, count)
+		}
+	}
+	fmt.Printf("   Total: %d examples\n\n", len(dataset))
+
+	return dataset
+}
 
 // ValidateDataset checks if dataset is valid for training
 func ValidateDataset(dataset []TrainingData) error {

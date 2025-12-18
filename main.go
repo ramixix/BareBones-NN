@@ -1,8 +1,8 @@
 package main
 
 import (
+	"barebones-nn/nn"
 	"fmt"
-	"neural-battelfield/nn"
 	"syscall/js"
 )
 
@@ -14,6 +14,7 @@ var (
 	soldiers       []nn.Soldier
 	dataset        []nn.TrainingData
 	currentMode    nn.NetworkMode = nn.ModeSingleNeuron
+	currentTask    nn.TaskType    = nn.TaskClassification
 	optimizerType  nn.OptimizerType
 	canvasWidth    float64 = 1
 	canvasHeight   float64 = 1
@@ -33,6 +34,15 @@ func setMode(this js.Value, args []js.Value) interface{} {
 	currentNetwork = nil
 	optimizerType = 0 // SGD, so no optimizer as default
 
+	return nil
+}
+
+// setTask changes between classification and regression
+func setTask(this js.Value, args []js.Value) interface{} {
+	task := args[0].Int()
+	currentTask = nn.TaskType(task)
+
+	fmt.Printf("🎯 Task changed to: %s\n", currentTask.String())
 	return nil
 }
 
@@ -65,6 +75,7 @@ func initLayer(this js.Value, args []js.Value) interface{} {
 func initNetwork(this js.Value, args []js.Value) interface{} {
 	jsArchitecture := args[0]
 	activationType := args[1].Int()
+	taskType := currentTask
 
 	architectureLength := jsArchitecture.Length()
 	architecture := make([]int, architectureLength)
@@ -75,8 +86,9 @@ func initNetwork(this js.Value, args []js.Value) interface{} {
 	fmt.Printf("🧠 Initializing Deep Network:\n")
 	fmt.Printf("   Architecture: %v\n", architecture)
 	fmt.Printf("   Hidden Activation: %s\n", nn.GetActivationName(nn.ActivationType(activationType)))
+	fmt.Printf("   Task: %s\n", taskType.String())
 
-	currentNetwork = nn.NewNetwork(architecture, nn.ActivationType(activationType))
+	currentNetwork = nn.NewNetwork(architecture, nn.ActivationType(activationType), taskType)
 	if currentNetwork != nil {
 		currentNetwork.PrintNetworkInfo()
 	}
@@ -211,17 +223,26 @@ func trainNeuron(this js.Value, args []js.Value) interface{} {
 	fmt.Printf("   Learning rate: %.3f\n", learningRate)
 	fmt.Printf("   Training examples: %d\n", len(dataset))
 
-	accuracyHistory := nn.TrainModel(currentNeuron, dataset, config)
+	var trainingResult nn.TrainingResult = nn.TrainModel(currentNeuron, dataset, config)
 
 	fmt.Printf("✅ Training complete!\n")
 	fmt.Printf("   New weights: [%.4f, %.4f]\n", currentNeuron.Weights[0], currentNeuron.Weights[1])
 	fmt.Printf("   New bias: %.4f\n", currentNeuron.Bias)
 
-	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
-	for i, acc := range accuracyHistory {
-		jsArray.SetIndex(i, acc*100)
+	result := make(map[string]interface{})
+	jsAccuracy := js.Global().Get("Array").New(len(trainingResult.AccuracyHistory))
+	for i, acc := range trainingResult.AccuracyHistory {
+		jsAccuracy.SetIndex(i, acc*100)
 	}
-	return jsArray
+
+	jsLoss := js.Global().Get("Array").New(len(trainingResult.LossHistory))
+	for i, loss := range trainingResult.LossHistory {
+		jsLoss.SetIndex(i, loss)
+	}
+	result["accuracy"] = jsAccuracy
+	result["loss"] = jsLoss
+
+	return result
 }
 
 func getDecisionBoundary(this js.Value, args []js.Value) interface{} {
@@ -267,50 +288,13 @@ func prepareTrainingDataMultiClass(this js.Value, args []js.Value) interface{} {
 		activeCountries[i] = jsCountries.Index(i).String()
 	}
 
-	fmt.Printf("📊 Preparing Multi-Class Dataset:\n")
-	fmt.Printf("   Active countries: %v\n", activeCountries)
+	dataset = nn.PrepareDatasetMultiClass(soldiers, activeCountries, canvasWidth, canvasHeight)
 
-	countryToIndex := make(map[string]int)
-	for index, country := range activeCountries {
-		countryToIndex[country] = index
-	}
-
-	dataset = []nn.TrainingData{}
-	countMap := make(map[string]int)
-	for _, soldier := range soldiers {
-		countryIndex, exists := countryToIndex[soldier.Country]
-		if !exists {
-			// Skip soldiers from non-active countries
-			continue
-		}
-		targets := make([]float64, numCountries)
-		targets[countryIndex] = 1.0
-
-		normalized_x := soldier.X / canvasWidth
-		normalized_y := soldier.Y / canvasHeight
-		inputs := []float64{normalized_x, normalized_y}
-
-		dataset = append(dataset, nn.TrainingData{
-			Inputs:  inputs,
-			Targets: targets,
-			Label:   soldier.Country,
-		})
-		countMap[soldier.Country] += 1
-
-	}
 	err := nn.ValidateDataset(dataset)
 	if err != nil {
 		fmt.Printf("❌ Dataset validation failed: %v\n", err)
 		return 0
 	}
-	fmt.Printf("✅ Dataset prepared:\n")
-
-	for _, country := range activeCountries {
-		if count, exists := countMap[country]; exists {
-			fmt.Printf("   %s: %d soldiers\n", country, count)
-		}
-	}
-	fmt.Printf("   Total: %d examples\n\n", len(dataset))
 
 	return len(dataset)
 }
@@ -339,13 +323,24 @@ func trainLayer(this js.Value, args []js.Value) interface{} {
 		Optimizer:    optimizer,
 	}
 
-	accuracyHistory := nn.TrainModel(currentLayer, dataset, config)
+	var trainingResult nn.TrainingResult = nn.TrainModel(currentLayer, dataset, config)
 
-	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
-	for i, acc := range accuracyHistory {
-		jsArray.SetIndex(i, acc*100)
+	result := make(map[string]interface{})
+
+	jsAccuracy := js.Global().Get("Array").New(len(trainingResult.AccuracyHistory))
+	for i, acc := range trainingResult.AccuracyHistory {
+		jsAccuracy.SetIndex(i, acc*100)
 	}
-	return jsArray
+
+	jsLoss := js.Global().Get("Array").New(len(trainingResult.LossHistory))
+	for i, loss := range trainingResult.LossHistory {
+		jsLoss.SetIndex(i, loss)
+	}
+
+	result["accuracy"] = jsAccuracy
+	result["loss"] = jsLoss
+
+	return result
 }
 
 func getLayerProbabilities(this js.Value, args []js.Value) interface{} {
@@ -379,6 +374,33 @@ func getLayerProbabilities(this js.Value, args []js.Value) interface{} {
 //
 // ======================================================================================
 
+// prepareTrainingDataNetwork prepares data based on task type
+func prepareTrainingDataNetwork(this js.Value, args []js.Value) interface{} {
+	if currentTask == nn.TaskClassification {
+		// Multi-class classification
+		jsCountries := args[0]
+		numCountries := jsCountries.Length()
+
+		activeCountries := make([]string, numCountries)
+		for i := 0; i < numCountries; i++ {
+			activeCountries[i] = jsCountries.Index(i).String()
+		}
+
+		dataset = nn.PrepareDatasetMultiClass(soldiers, activeCountries, canvasWidth, canvasHeight)
+
+	} else {
+		// Regression
+		dataset = nn.PrepareDatasetRegression(soldiers, canvasWidth, canvasHeight)
+	}
+
+	if err := nn.ValidateDataset(dataset); err != nil {
+		fmt.Printf("❌ Dataset validation failed: %v\n", err)
+		return 0
+	}
+
+	return len(dataset)
+}
+
 // trainNetwork trains the deep network (Phase 3)
 func trainNetwork(this js.Value, args []js.Value) interface{} {
 	if currentNetwork == nil {
@@ -404,21 +426,44 @@ func trainNetwork(this js.Value, args []js.Value) interface{} {
 		Optimizer:    optimizer,
 	}
 
-	fmt.Printf("🎓 Training Deep Network:\n")
+	// fmt.Printf("🎓 Training Deep Network:\n")
+
+	fmt.Printf("\n🎓 Training %s Network:\n", currentTask.String())
 	fmt.Printf("   Architecture: %v\n", currentNetwork.Architecture)
 	fmt.Printf("   Epochs: %d\n", epochs)
 	fmt.Printf("   Learning Rate: %.4f\n", learningRate)
 
 	// Train using generic training function
-	accuracyHistory := nn.TrainModel(currentNetwork, dataset, config)
+	var trainingResult nn.TrainingResult = nn.TrainModel(currentNetwork, dataset, config)
 
-	// Convert to JS array
-	jsArray := js.Global().Get("Array").New(len(accuracyHistory))
-	for i, acc := range accuracyHistory {
-		jsArray.SetIndex(i, acc*100) // Convert to percentage
+	// For regression, also report MSE
+	if currentTask == nn.TaskRegression {
+		mse := currentNetwork.GetMSE(dataset)
+		rmse := currentNetwork.GetRMSE(dataset)
+		fmt.Printf("   Final MSE: %.6f\n", mse)
+		fmt.Printf("   Final RMSE: %.6f\n", rmse)
 	}
 
-	return jsArray
+	// Convert to JS array
+	result := make(map[string]interface{})
+	jsAccuracy := js.Global().Get("Array").New(len(trainingResult.AccuracyHistory))
+	for i, val := range trainingResult.AccuracyHistory {
+		if currentTask == nn.TaskClassification {
+			jsAccuracy.SetIndex(i, val*100)
+		} else {
+			jsAccuracy.SetIndex(i, val)
+		}
+	}
+
+	jsLoss := js.Global().Get("Array").New(len(trainingResult.LossHistory))
+	for i, loss := range trainingResult.LossHistory {
+		jsLoss.SetIndex(i, loss)
+	}
+
+	result["accuracy"] = jsAccuracy
+	result["loss"] = jsLoss
+
+	return result
 }
 
 // testPredictionNetwork tests network prediction at a point (Phase 3)
@@ -459,7 +504,7 @@ func testPredictionNetwork(this js.Value, args []js.Value) interface{} {
 
 // getNetworkProbabilities returns probabilities for a given point (Phase 3)
 func getNetworkProbabilities(this js.Value, args []js.Value) interface{} {
-	if currentNetwork == nil {
+	if currentNetwork == nil || currentTask != nn.TaskClassification {
 		return nil
 	}
 
@@ -502,6 +547,7 @@ func main() {
 
 	// Network initialization
 	js.Global().Set("goInitNetwork", js.FuncOf(initNetwork))
+	js.Global().Set("goPrepareTrainingDataNetwork", js.FuncOf(prepareTrainingDataNetwork))
 
 	// Soldier management
 	js.Global().Set("goAddSoldier", js.FuncOf(addSoldier))
@@ -531,6 +577,9 @@ func main() {
 	// Prediction & Visualization (Phase 3) ← ADD THIS SECTION
 	js.Global().Set("goTestPredictionNetwork", js.FuncOf(testPredictionNetwork))
 	js.Global().Set("goGetNetworkProbabilities", js.FuncOf(getNetworkProbabilities))
+
+	// Task selection
+	js.Global().Set("goSetTask", js.FuncOf(setTask))
 
 	fmt.Println("\n✅ All functions registered!")
 	fmt.Println("\n📍 Phase 1 (Single Neuron - Binary):")
