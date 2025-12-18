@@ -29,7 +29,7 @@ type AdamOptimizer struct {
 	M map[string]float64
 	V map[string]float64
 	//timestep counter
-	Timestep int
+	Timestep map[string]int
 	// Constants use in adam Optimization
 	Beta1   float64 //(typically 0.9)
 	Beta2   float64 // (typically 0.999)
@@ -63,7 +63,7 @@ func InitializeOptimizer(optimType OptimizerType) Optimizer {
 		return &AdamOptimizer{
 			M:        make(map[string]float64),
 			V:        make(map[string]float64),
-			Timestep: 0,
+			Timestep: make(map[string]int),
 			Beta1:    0.9,
 			Beta2:    0.999,
 			Epsilon:  1e-8,
@@ -89,14 +89,15 @@ func (a *AdamOptimizer) UpdateWeight(key string, currentWeight float64, gradient
 	if _, exists := a.M[key]; !exists {
 		a.M[key] = 0.0
 		a.V[key] = 0.0
+		a.Timestep[key] = 0
 	}
 
-	a.Timestep++
+	a.Timestep[key]++
 
 	// Pre-calculate constants for readability and minor optimization
 	beta1Comp := 1.0 - a.Beta1
 	beta2Comp := 1.0 - a.Beta2
-	timestepFloat := float64(a.Timestep)
+	t := float64(a.Timestep[key])
 
 	// Update biased first moment estimate (M)
 	a.M[key] = a.Beta1*a.M[key] + beta1Comp*gradient
@@ -105,10 +106,10 @@ func (a *AdamOptimizer) UpdateWeight(key string, currentWeight float64, gradient
 	a.V[key] = a.Beta2*a.V[key] + beta2Comp*gradient*gradient
 
 	// Compute bias-corrected first moment estimate (M-hat)
-	mHat := a.M[key] / (1 - math.Pow(a.Beta1, timestepFloat))
+	mHat := a.M[key] / (1 - math.Pow(a.Beta1, t))
 
 	// Compute bias-corrected second raw moment estimate (V-hat)
-	vHat := a.V[key] / (1 - math.Pow(a.Beta2, timestepFloat))
+	vHat := a.V[key] / (1 - math.Pow(a.Beta2, t))
 
 	// Update weight: w = w - lr * mHat / (sqrt(vHat) + epsilon)
 	return currentWeight - learningRate*mHat/(math.Sqrt(vHat)+a.Epsilon)
@@ -121,5 +122,5 @@ func (m *MomentumOptimizer) ResetOptimizer() {
 func (a *AdamOptimizer) ResetOptimizer() {
 	a.M = make(map[string]float64)
 	a.V = make(map[string]float64)
-	a.Timestep = 0
+	a.Timestep = make(map[string]int)
 }

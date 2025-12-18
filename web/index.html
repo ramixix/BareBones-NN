@@ -1002,26 +1002,7 @@
                 </div>
             </div>
 
-            <div class="loss-curve-panel" id="lossCurvePanel" style="display: true;">
-                <div class="panel-header">
-                    <h3>📈 Training Metrics</h3>
-                </div>
-                
-                <div class="chart-container">
-                    <canvas id="lossChart"></canvas>
-                </div>
-                
-                <div class="chart-legend">
-                    <div class="legend-item">
-                        <span class="legend-color" style="background: #667eea;"></span>
-                        <span>Loss (lower is better)</span>
-                    </div>
-                    <div class="legend-item">
-                        <span class="legend-color" style="background: #4caf50;"></span>
-                        <span>Accuracy (higher is better)</span>
-                    </div>
-                </div>
-            </div>
+           
 
             <!-- Deep Network Configuration Panel (Phase 3) -->
             <div class="network-config-panel" id="networkConfigPanel" style="display: none;">
@@ -1072,6 +1053,27 @@
             <canvas id="battlefield" class="disabled"></canvas>
         </div>
 
+        <div class="loss-curve-panel" id="lossCurvePanel" style="display: true;">
+            <div class="panel-header">
+                <h3>📈 Training Metrics</h3>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="lossChart"></canvas>
+            </div>
+            
+            <div class="chart-legend">
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #667eea;"></span>
+                    <span>Loss (lower is better)</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #4caf50;"></span>
+                    <span>Accuracy (higher is better)</span>
+                </div>
+            </div>
+        </div>
+        
         <div class="instructions">
             <strong>📋</strong>
             <span id="instructionText">Loading...</span>
