@@ -504,7 +504,7 @@ func testPredictionNetwork(this js.Value, args []js.Value) interface{} {
 
 // getNetworkProbabilities returns probabilities for a given point (Phase 3)
 func getNetworkProbabilities(this js.Value, args []js.Value) interface{} {
-	if currentNetwork == nil || currentTask != nn.TaskClassification {
+	if currentNetwork == nil {
 		return nil
 	}
 
@@ -514,7 +514,13 @@ func getNetworkProbabilities(this js.Value, args []js.Value) interface{} {
 	// Normalize
 	normalizedX := x / canvasWidth
 	normalizedY := y / canvasHeight
+
+	// default inputs consider for classification
 	inputs := []float64{normalizedX, normalizedY}
+	// buf if task is regression then input will be modified
+	if currentTask == nn.TaskRegression {
+		inputs = []float64{normalizedX}
+	}
 
 	// Get probabilities
 	probabilities := currentNetwork.Forward(inputs)
@@ -523,6 +529,10 @@ func getNetworkProbabilities(this js.Value, args []js.Value) interface{} {
 	jsArray := js.Global().Get("Array").New(len(probabilities))
 	for i, prob := range probabilities {
 		jsArray.SetIndex(i, prob)
+	}
+
+	if currentTask == nn.TaskRegression {
+		return probabilities[0]
 	}
 
 	return jsArray

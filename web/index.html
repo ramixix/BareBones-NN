@@ -968,14 +968,18 @@
                     </div>
                 </div>
 
-                <div class="control-group">
-                    <label>
-                        Task Type:
-                        <select id="taskType">
-                            <option value="0">Classification</option>
-                            <option value="1">Regression</option>
+                <div class="control-group" style="grid-column: 1 / -1; background: rgba(102, 126, 234, 0.1); padding: 15px; border-radius: 8px; border: 2px solid rgba(102, 126, 234, 0.3);">
+                    <label style="font-size: 1.1em; font-weight: bold; color: #667eea;">
+                        🎯 Task Type:
+                        <select id="taskType" style="margin-left: 10px; font-size: 1em; font-weight: bold;">
+                            <option value="0">📊 Classification (Separate Classes)</option>
+                            <option value="1">📈 Regression (Learn Function/Curve)</option>
                         </select>
                     </label>
+                    <small style="display: block; margin-top: 8px; color: #94a3b8; line-height: 1.6;">
+                        <strong>Classification:</strong> Separate different armies/countries<br>
+                        <strong>Regression:</strong> Learn patterns - place points to create curves (sine wave, parabola, etc.)
+                    </small>
                 </div>
 
                 <button class="train-btn" id="trainBtn" disabled>
@@ -1073,7 +1077,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="instructions">
             <strong>📋</strong>
             <span id="instructionText">Loading...</span>

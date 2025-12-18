@@ -769,43 +769,249 @@ function drawLossChart(accuracyHistory, lossHistory, optimizerName) {
 }
 
 
+// Function to draw the regression curve
+// Function to draw the regression curve
+function drawRegressionCurve() {
+    if (!wasmReady || !neuronTrained || currentTask !== 1) {
+        console.log('Cannot draw curve:', { wasmReady, neuronTrained, currentTask });
+        return;
+    }
+    if (currentMode !== 2) {
+        console.log('Not in deep network mode');
+        return;
+    }
+    
+    console.log('Drawing regression curve...');
+    
+    ctx.save();
+    
+    // Collect all prediction points first
+    const predictions = [];
+    for (let x = 0; x < canvas.width; x += 2) {
+        try {
+            // Use goGetNetworkProbabilities - it returns a single float for regression
+            const predictedYNormalized = goGetNetworkProbabilities(x, 0);
+            
+            if (predictedYNormalized !== null && predictedYNormalized !== undefined) {
+                const predictedY = predictedYNormalized * canvas.height;
+                predictions.push({ x, y: predictedY });
+            }
+        } catch (err) {
+            console.error('Prediction error at x=' + x, err);
+        }
+    }
+    
+    console.log('Generated predictions:', predictions.length);
+    
+    if (predictions.length < 2) {
+        console.error('Not enough predictions generated!');
+        logToConsole('⚠️ Could not generate predictions. Check network output.', 'warning');
+        ctx.restore();
+        return;
+    }
+    
+    // Draw confidence band (wider, semi-transparent)
+    ctx.strokeStyle = 'rgba(102, 126, 234, 0.15)';
+    ctx.lineWidth = 30;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    
+    ctx.moveTo(predictions[0].x, predictions[0].y);
+    for (let i = 1; i < predictions.length; i++) {
+        ctx.lineTo(predictions[i].x, predictions[i].y);
+    }
+    ctx.stroke();
+    
+    // Draw main prediction curve (smooth and prominent)
+    ctx.strokeStyle = '#667eea';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#667eea';
+    ctx.shadowBlur = 15;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    
+    ctx.moveTo(predictions[0].x, predictions[0].y);
+    for (let i = 1; i < predictions.length; i++) {
+        ctx.lineTo(predictions[i].x, predictions[i].y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    
+    console.log('Curve drawn successfully');
+    
+    // Draw error lines from each training point to the curve
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 2;
+    
+    soldiers.forEach((soldier, idx) => {
+        try {
+            const predictedYNormalized = goGetNetworkProbabilities(soldier.x, 0);
+            
+            if (predictedYNormalized !== null && predictedYNormalized !== undefined) {
+                const predictedY = predictedYNormalized * canvas.height;
+                const error = Math.abs(soldier.y - predictedY);
+                
+                console.log(`Point ${idx}: actual=${soldier.y.toFixed(1)}, predicted=${predictedY.toFixed(1)}, error=${error.toFixed(1)}`);
+                
+                // Color based on error magnitude
+                if (error < 20) {
+                    ctx.strokeStyle = 'rgba(76, 175, 80, 0.6)'; // Green for small error
+                } else if (error < 50) {
+                    ctx.strokeStyle = 'rgba(255, 193, 7, 0.6)'; // Yellow for medium error
+                } else {
+                    ctx.strokeStyle = 'rgba(244, 67, 54, 0.6)'; // Red for large error
+                }
+                
+                ctx.beginPath();
+                ctx.moveTo(soldier.x, soldier.y);
+                ctx.lineTo(soldier.x, predictedY);
+                ctx.stroke();
+            }
+        } catch (err) {
+            console.error('Error drawing error line for point', idx, err);
+        }
+    });
+    
+    ctx.setLineDash([]);
+    ctx.restore();
+    
+    logToConsole('✅ Regression curve rendered', 'info');
+}
+
+// Function to draw training points in regression mode
+function drawRegressionPoint(x, y, isRecent = false) {
+    ctx.save();
+    
+    // Glow effect
+    ctx.shadowColor = isRecent ? '#4caf50' : '#667eea';
+    ctx.shadowBlur = 15;
+    
+    // Outer ring
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // Main point
+    ctx.fillStyle = isRecent ? '#4caf50' : '#667eea';
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Inner highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.beginPath();
+    ctx.arc(x - 2, y - 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.shadowBlur = 0;
+    ctx.restore();
+}
+
+// Function to draw connecting line between points (shows pattern)
+function drawPatternLine() {
+    if (soldiers.length < 2) return;
+    
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    
+    // Sort points by x coordinate
+    const sortedPoints = [...soldiers].sort((a, b) => a.x - b.x);
+    
+    ctx.moveTo(sortedPoints[0].x, sortedPoints[0].y);
+    for (let i = 1; i < sortedPoints.length; i++) {
+        ctx.lineTo(sortedPoints[i].x, sortedPoints[i].y);
+    }
+    ctx.stroke();
+    
+    ctx.setLineDash([]);
+    ctx.restore();
+}
+
 function redrawCanvas() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Draw world map
+    // Draw world map background
     if (worldMapImg && worldMapImg.complete) {
+        ctx.globalAlpha = currentTask === 1 ? 0.3 : 1.0; // Fade map in regression mode
         ctx.drawImage(worldMapImg, 0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = 1.0;
     }
     
-    // Draw colored regions based on mode
-    if (neuronTrained && colorRegionsCheck.checked) {
-        if (currentMode === 0 && decisionBoundary) {
-            // Single Neuron: binary regions
-            drawColoredRegions();
-        } else if (currentMode === 1 || currentMode === 2) {
-            // Single Layer: multi-class regions
-            drawMultiClassRegions();
+    // REGRESSION MODE
+    if (currentTask === 1) {
+        // Draw pattern line connecting training points
+        if (soldiers.length >= 2 && !neuronTrained) {
+            drawPatternLine();
         }
-    }
-    
-    // Draw decision boundary (only for single neuron)
-    if (neuronTrained && showBoundaryCheck.checked) {
-        if (currentMode === 0 && decisionBoundary) {
-            // Single Neuron: binary boundary line
-            drawDecisionBoundary();
-        } else if (currentMode === 1 || currentMode === 2) {
-            // Single Layer: multi-class boundaries
-            drawMultiClassBoundaries();
+        
+        // Draw regression curve (if trained)
+        if (neuronTrained) {
+            drawRegressionCurve();
         }
+        
+        // Draw all training points
+        soldiers.forEach((soldier, index) => {
+            const isRecent = index === soldiers.length - 1;
+            drawRegressionPoint(soldier.x, soldier.y, isRecent);
+        });
+        
+        // Draw legend
+        if (neuronTrained) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(10, 10, 200, 90);
+            
+            ctx.font = 'bold 14px Arial';
+            ctx.fillStyle = '#667eea';
+            ctx.fillText('━━━ Predicted Curve', 20, 30);
+            
+            ctx.fillStyle = '#4caf50';
+            ctx.fillText('● Training Points', 20, 55);
+            
+            ctx.fillStyle = '#ffc107';
+            ctx.fillText('┊┊┊ Prediction Error', 20, 80);
+            
+            ctx.restore();
+        }
+        
+    } 
+    // CLASSIFICATION MODE
+    else {
+        // Draw colored regions
+        if (neuronTrained && colorRegionsCheck.checked) {
+            if (currentMode === 0 && decisionBoundary) {
+                drawColoredRegions();
+            } else if (currentMode === 1 || currentMode === 2) {
+                drawMultiClassRegions();
+            }
+        }
+        
+        // Draw decision boundaries
+        if (neuronTrained && showBoundaryCheck.checked) {
+            if (currentMode === 0 && decisionBoundary) {
+                drawDecisionBoundary();
+            } else if (currentMode === 1 || currentMode === 2) {
+                drawMultiClassBoundaries();
+            }
+        }
+        
+        // Draw soldiers with flags
+        soldiers.forEach(soldier => {
+            drawSoldier(soldier.x, soldier.y, soldier.country);
+        });
     }
-    
-    // Draw all soldiers
-    soldiers.forEach(soldier => {
-        drawSoldier(soldier.x, soldier.y, soldier.country);
-    });
     
     updateCounts();
 }
+
 
 function clearEverything() {
     soldiers = [];
@@ -842,17 +1048,81 @@ taskTypeSelect.addEventListener('change', (e) => {
         logToConsole(`🎯 Task changed to: ${currentTask === 0 ? 'Classification' : 'Regression'}`, 'info');
     }
     
+    // Clear everything when switching tasks
+    clearEverything();
+    
     // Update UI based on task
     if (currentTask === 1) {
-        // Regression mode
-        instructionTextEl.textContent = 'Place soldiers to create a pattern. Network will learn to predict Y from X!';
-    } else {
-        // Classification mode
-        if (currentMode === 2) {
-            instructionTextEl.textContent = 'Select 2+ countries, place soldiers, then train!';
+        // REGRESSION MODE
+        instructionTextEl.textContent = '📊 Click to place points in a pattern (curve, wave, etc.) then train!';
+        
+        // Hide country selection
+        document.querySelector('.country-selector').style.display = 'none';
+        document.querySelector('.current-army').style.display = 'none';
+        
+        // Hide visualization options (not applicable to regression)
+        colorRegionsCheck.parentElement.style.display = 'none';
+        showBoundaryCheck.parentElement.style.display = 'none';
+        
+        // Update stats labels
+        const accuracyLabel = document.querySelector('.training-stats .stat-item:first-child .stat-label');
+        if (accuracyLabel) {
+            accuracyLabel.textContent = 'MSE:';
         }
+        
+        // Only allow deep network for regression
+        if (currentMode !== 2) {
+            logToConsole('ℹ️ Switching to Deep Network mode (required for regression)', 'info');
+            onModeChange(2);
+        }
+        
+        // Disable other modes
+        modeBtns.forEach(btn => {
+            const mode = parseInt(btn.dataset.mode);
+            if (mode !== 2) {
+                btn.disabled = true;
+                btn.style.opacity = '0.3';
+            }
+        });
+        
+        logToConsole('📊 Regression Mode Active', 'info');
+        logToConsole('💡 Place points to create any pattern - network will learn the function!', 'info');
+        logToConsole('💡 Try: sine wave, parabola, zigzag, or any curve', 'info');
+        
+    } else {
+        // CLASSIFICATION MODE
+        if (currentMode === 2) {
+            instructionTextEl.textContent = 'Select countries, place soldiers, configure network, then train!';
+        } else if (currentMode === 1) {
+            instructionTextEl.textContent = 'Select 2-6 countries, place soldiers, then train!';
+        } else {
+            instructionTextEl.textContent = 'Select 2 countries, place soldiers, then train!';
+        }
+        
+        // Show country selection
+        document.querySelector('.country-selector').style.display = 'flex';
+        document.querySelector('.current-army').style.display = 'flex';
+        
+        // Show visualization options
+        colorRegionsCheck.parentElement.style.display = 'block';
+        showBoundaryCheck.parentElement.style.display = 'block';
+        
+        // Restore accuracy label
+        const accuracyLabel = document.querySelector('.training-stats .stat-item:first-child .stat-label');
+        if (accuracyLabel) {
+            accuracyLabel.textContent = 'Accuracy:';
+        }
+        
+        // Re-enable all modes
+        modeBtns.forEach(btn => {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+        });
     }
+    
+    redrawCanvas();
 });
+
 
 // Mode buttons
 modeBtns.forEach(btn => {
@@ -889,20 +1159,43 @@ canvas.addEventListener('click', (e) => {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     
-    // Add soldier
-    soldiers.push({ x, y, country: currentCountry });
-    selectedCountries.add(currentCountry);
-    
-    // Send to Go
-    try {
-        goAddSoldier(x, y, currentCountry);
-    } catch (err) {
-        logToConsole(`❌ Error: ${err.message}`, 'error');
+    if (currentTask === 1) {
+        // REGRESSION MODE: just add point
+        soldiers.push({ x, y, country: 'regression_point' });
+        
+        try {
+            // Use 'usa' as dummy country for Go backend
+            goAddSoldier(x, y, 'usa');
+            
+            if (soldiers.length === 1) {
+                logToConsole('✅ First point placed! Keep clicking to create a pattern', 'info');
+            } else if (soldiers.length === 5) {
+                logToConsole('💡 Good! Add more points to define your curve', 'info');
+            } else if (soldiers.length >= 10) {
+                logToConsole('🎯 Great pattern! Ready to train when you are', 'info');
+                trainBtn.disabled = false;
+            }
+        } catch (err) {
+            logToConsole(`❌ Error: ${err.message}`, 'error');
+        }
+        
+    } else {
+        // CLASSIFICATION MODE: existing code
+        soldiers.push({ x, y, country: currentCountry });
+        selectedCountries.add(currentCountry);
+        
+        try {
+            goAddSoldier(x, y, currentCountry);
+        } catch (err) {
+            logToConsole(`❌ Error: ${err.message}`, 'error');
+        }
+        
+        checkCountryLimit();
     }
     
-    checkCountryLimit();
     redrawCanvas();
 });
+
 
 //Add hover info to show predictions. 
 
@@ -1146,87 +1439,164 @@ trainBtn.addEventListener('click', async () => {
         // ============================================
         // PHASE 3: Deep Network
         // ============================================
-        
-        if (selectedCountries.size < 2) {
-            logToConsole('⚠️ Need at least 2 countries!', 'warning');
-            return;
-        }
-        
-        trainBtn.disabled = true;
-        trainBtn.textContent = '⏳ Training Deep Network...';
-        statusValue.textContent = 'Training...';
-        trainingStats.style.display = 'grid';
-        
-        logToConsole(`🎓 Training Deep Network (${numHiddenLayers} hidden layers)...`, 'info');
-        
-        try {
-            // Update architecture with current country count
-            activeCountriesArray = Array.from(selectedCountries);
-            networkArchitecture[networkArchitecture.length - 1] = activeCountriesArray.length;
+        if (currentTask === 1) {
+            // REGRESSION TASK
+            logToConsole(`🎓 Training Regression Network (${numHiddenLayers} hidden layers)...`, 'info');
             
-            logToConsole(`📐 Architecture: ${networkArchitecture.join(' → ')}`, 'info');
-            
-            // Initialize network
-            const activation = parseInt(hiddenActivationSelect.value);
-            goInitNetwork(networkArchitecture, activation);
-            
-            // Prepare multi-class data
-            const dataCount = goPrepareTrainingDataMultiClass(activeCountriesArray);
-            
-            if (dataCount === 0) {
-                throw new Error('No training data prepared');
+            try {
+                activeCountriesArray = []; // Not used in regression
+                
+                // For regression, output layer has 1 neuron
+                networkArchitecture[networkArchitecture.length - 1] = 1;
+                
+                // Network input is 1 (just x coordinate)
+                networkArchitecture[0] = 1;
+                
+                logToConsole(`📐 Architecture: ${networkArchitecture.join(' → ')}`, 'info');
+                
+                // Initialize network
+                const activation = parseInt(hiddenActivationSelect.value);
+                goInitNetwork(networkArchitecture, activation);
+                
+                // Prepare regression data
+                const dataCount = goPrepareTrainingDataNetwork([]);
+                
+                if (dataCount === 0) {
+                    throw new Error('No training data prepared. Place at least 5 points!');
+                }
+                
+                logToConsole(`📊 Training on ${dataCount} points`, 'info');
+                
+                const epochs = parseInt(epochsSlider.value);
+                const learningRate = parseFloat(learningRateSlider.value);
+                const optimizerType = parseInt(optimizerSelect.value);
+                
+                const startTime = performance.now();
+                const result = goTrainNetwork(epochs, learningRate, optimizerType);
+                const endTime = performance.now();
+                const trainingTime = endTime - startTime;
+                
+                // Extract metrics
+                const accuracyHistory = [];
+                const lossHistory = [];
+                
+                for (let i = 0; i < result.accuracy.length; i++) {
+                    accuracyHistory.push(-result.accuracy[i]); // Negative MSE, convert back
+                    lossHistory.push(result.loss[i]);
+                }
+                
+                const finalMSE = lossHistory[lossHistory.length - 1];
+                const finalRMSE = Math.sqrt(finalMSE);
+                
+                neuronTrained = true;
+                
+                // Display MSE instead of accuracy
+                accuracyValue.textContent = finalMSE.toFixed(6);
+                trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+                
+                const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
+                optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+                
+                statusValue.textContent = `RMSE: ${finalRMSE.toFixed(4)}`;
+                statusValue.style.color = finalMSE < 0.01 ? '#4caf50' : (finalMSE < 0.05 ? '#ffc107' : '#f44336');
+                
+                // Draw loss curve
+                drawLossChart(accuracyHistory.map(mse => -mse * 100), lossHistory, optimizerNames[optimizerType]);
+                
+                logToConsole(`✅ Regression complete! MSE: ${finalMSE.toFixed(6)} | RMSE: ${finalRMSE.toFixed(4)}`, 'new');
+                logToConsole(`⏱️ Training time: ${trainingTime.toFixed(0)}ms`, 'info');
+                
+                redrawCanvas();
+                
+            } catch (err) {
+                logToConsole(`❌ Training error: ${err.message}`, 'error');
+                statusValue.textContent = '❌ Failed';
+                console.error(err);
             }
             
-            const epochs = parseInt(epochsSlider.value);
-            const learningRate = parseFloat(learningRateSlider.value);
-            const optimizerType = parseInt(optimizerSelect.value);
-            
-            // Track training time
-            const startTime = performance.now();
-            // Train network
-            const trainingResult = goTrainNetwork(epochs, learningRate, optimizerType);
-            const endTime = performance.now();
-            const trainingTime = endTime - startTime;
-            
-            // Extract accuracy and loss
-            const accuracyHistory = [];
-            const lossHistory = [];
-            
-            for (let i = 0; i < trainingResult.accuracy.length; i++) {
-                accuracyHistory.push(trainingResult.accuracy[i]);
-                lossHistory.push(trainingResult.loss[i]);
+        } else {
+            if (selectedCountries.size < 2) {
+                logToConsole('⚠️ Need at least 2 countries!', 'warning');
+                return;
             }
-
-            const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
             
-            neuronTrained = true;
-            accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
-            trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+            trainBtn.disabled = true;
+            trainBtn.textContent = '⏳ Training Deep Network...';
+            statusValue.textContent = 'Training...';
+            trainingStats.style.display = 'grid';
             
-            // Display optimizer used
-            const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
-            optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+            logToConsole(`🎓 Training Deep Network (${numHiddenLayers} hidden layers)...`, 'info');
             
-            statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
-            statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+            try {
+                // Update architecture with current country count
+                activeCountriesArray = Array.from(selectedCountries);
+                networkArchitecture[networkArchitecture.length - 1] = activeCountriesArray.length;
+                
+                logToConsole(`📐 Architecture: ${networkArchitecture.join(' → ')}`, 'info');
+                
+                // Initialize network
+                const activation = parseInt(hiddenActivationSelect.value);
+                goInitNetwork(networkArchitecture, activation);
+                
+                // Prepare multi-class data
+                const dataCount = goPrepareTrainingDataMultiClass(activeCountriesArray);
+                
+                if (dataCount === 0) {
+                    throw new Error('No training data prepared');
+                }
+                
+                const epochs = parseInt(epochsSlider.value);
+                const learningRate = parseFloat(learningRateSlider.value);
+                const optimizerType = parseInt(optimizerSelect.value);
+                
+                // Track training time
+                const startTime = performance.now();
+                // Train network
+                const trainingResult = goTrainNetwork(epochs, learningRate, optimizerType);
+                const endTime = performance.now();
+                const trainingTime = endTime - startTime;
+                
+                // Extract accuracy and loss
+                const accuracyHistory = [];
+                const lossHistory = [];
+                
+                for (let i = 0; i < trainingResult.accuracy.length; i++) {
+                    accuracyHistory.push(trainingResult.accuracy[i]);
+                    lossHistory.push(trainingResult.loss[i]);
+                }
+    
+                const finalAccuracy = accuracyHistory[accuracyHistory.length - 1];
+                
+                neuronTrained = true;
+                accuracyValue.textContent = finalAccuracy.toFixed(1) + '%';
+                trainingTimeValue.textContent = trainingTime.toFixed(0) + 'ms';
+                
+                // Display optimizer used
+                const optimizerNames = ['None (GD)', 'Momentum', 'Adam'];
+                optimizerUsedValue.textContent = optimizerNames[optimizerType] || 'Unknown';
+                
+                statusValue.textContent = finalAccuracy >= 95 ? '✅ Excellent' : '⚠️ Needs improvement';
+                statusValue.style.color = finalAccuracy >= 95 ? '#4caf50' : '#ffc107';
+                
+                // Draw loss curve
+                drawLossChart(accuracyHistory, lossHistory, optimizerNames[optimizerType]);
+    
+                logToConsole(`✅ Deep Network trained! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
+                logToConsole(`🧠 Network can learn non-linear patterns!`, 'info');
+                
+                // Redraw with deep network visualization
+                redrawCanvas();
+                
+            } catch (err) {
+                logToConsole(`❌ Training error: ${err.message}`, 'error');
+                statusValue.textContent = '❌ Failed';
+                console.error(err);
+            }
             
-            // Draw loss curve
-            drawLossChart(accuracyHistory, lossHistory, optimizerNames[optimizerType]);
-
-            logToConsole(`✅ Deep Network trained! Accuracy: ${finalAccuracy.toFixed(1)}% | Time: ${trainingTime.toFixed(0)}ms | Optimizer: ${optimizerNames[optimizerType]}`, 'new');
-            logToConsole(`🧠 Network can learn non-linear patterns!`, 'info');
-            
-            // Redraw with deep network visualization
-            redrawCanvas();
-            
-        } catch (err) {
-            logToConsole(`❌ Training error: ${err.message}`, 'error');
-            statusValue.textContent = '❌ Failed';
-            console.error(err);
+            trainBtn.disabled = false;
+            trainBtn.textContent = '🎓 Train Neural Network';
         }
         
-        trainBtn.disabled = false;
-        trainBtn.textContent = '🎓 Train Neural Network';
     }
 });
 
