@@ -186,61 +186,6 @@ func (net *Network) computeLayerErrors(inputs []float64, targets []float64) (out
 // Train performs one training step using backpropagation
 func (net *Network) Train(inputs []float64, targets []float64, learningRage float64, optimizer Optimizer) float64 {
 	outputs, layerErrors, totalErr := net.computeLayerErrors(inputs, targets)
-	// // Foward pass
-	// outputs := net.Forward(inputs)
-
-	// // backprogation
-	// // start from output layer
-	// layerErrors := make([][]float64, len(net.Layers))
-	// outputErrors := make([]float64, len(outputs))
-	// totalErr := 0.0
-
-	// // Calculate output layer error based on task type
-	// if net.TaskType == TaskClassification {
-	// 	// Classification: Cross-Entropy with Softmax
-	// 	// Derivative: output - target
-	// 	for i := range outputs {
-	// 		outputErrors[i] = outputs[i] - targets[i]
-	// 		totalErr += math.Abs(outputErrors[i])
-	// 	}
-	// } else {
-	// 	// Regression: Mean Squared Error (MSE)
-	// 	// Derivative: 2 * (output - target) / n
-	// 	// We can simplify by removing the '2' (absorbed into learning rate)
-	// 	for i := range outputs {
-	// 		outputErrors[i] = outputs[i] - targets[i]
-	// 		totalErr += outputErrors[i] * outputErrors[i] // Squared error for MSE
-	// 	}
-	// 	// For MSE, we typically report root mean squared error
-	// 	totalErr = math.Sqrt(totalErr / float64(len(outputs)))
-	// }
-	// layerErrors[len(net.Layers)-1] = outputErrors
-
-	// // Backpropagate through hidden layers
-	// for l := len(net.Layers) - 2; l >= 0; l-- {
-	// 	currentLayer := net.Layers[l]
-	// 	nextLayer := net.Layers[l+1]
-	// 	nextError := layerErrors[l+1]
-
-	// 	// error of current layer = for each nueron, -> next layer errors (N = neuron number) * current neuron weights * derivaive of current neuron activation function (since Activation function is applied on layer based all neuron apply that activation function)
-	// 	currentErrors := make([]float64, len(currentLayer.Neurons))
-	// 	for currentNeuronIndex := 0; currentNeuronIndex < len(currentLayer.Neurons); currentNeuronIndex++ {
-	// 		// calculate error for current neuron
-	// 		errorSum := 0.0
-	// 		for nextNeuronIndex := 0; nextNeuronIndex < len(nextLayer.Neurons); nextNeuronIndex++ {
-	// 			errorSum += nextLayer.Neurons[nextNeuronIndex].Weights[currentNeuronIndex] * nextError[nextNeuronIndex]
-	// 		}
-	// 		// Multiply by activation derivative
-	// 		derivative := 1.0
-	// 		if currentLayer.ActivationFuncName == "ReLU" {
-	// 			derivative = ReLUDerivative(currentLayer.LastOutputs[currentNeuronIndex])
-	// 		} else if currentLayer.ActivationFuncName == "Sigmoid" {
-	// 			derivative = SigmoidDerivative(currentLayer.LastOutputs[currentNeuronIndex])
-	// 		}
-	// 		currentErrors[currentNeuronIndex] = derivative * errorSum
-	// 	}
-	// 	layerErrors[l] = currentErrors
-	// }
 
 	// UPDATE WEIGHTS (with optimizer support)
 	for layerIndex := 0; layerIndex < len(net.Layers); layerIndex++ {
